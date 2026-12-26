@@ -3,7 +3,8 @@
 A desktop app for dental labs to track income, expenses and profit, built with Python and Tkinter. The interface is in Turkish.
 
 ## Features
-- Job records: doctor, job type, cost price, sale price and date
+- Job records: doctor, job type, tooth count, cost/sale unit prices and date
+- Cost and sale totals are automatically calculated as unit price × tooth count
 - Automatic profit calculation
 - Tracking of other income and expenses
 - Monthly and yearly reports

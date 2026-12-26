@@ -9,7 +9,7 @@ from tkinter import messagebox, ttk
 
 KLASOR = os.path.dirname(os.path.abspath(__file__))
 BICIM = "%d-%m-%Y"
-TURLER = ["Zircon", "Cutback zircon", "Full zircon", "Laser metal", "Dolderli metal"]
+TURLER = ["Zircon", "Cutback zircon", "Full zircon", "Laser metal", "Dolderli metal", "Implant", "Vizil", "Diğer"]
 AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz",
          "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
 
@@ -36,6 +36,13 @@ def sayi(metin):
     return x
 
 
+def dis_sayisi(metin):
+    x = int(metin.strip())
+    if x <= 0:
+        raise ValueError
+    return x
+
+
 def tarih(metin):
     return datetime.strptime(metin.strip(), BICIM).strftime(BICIM)
 
@@ -43,9 +50,11 @@ def tarih(metin):
 def eski_isi_cevir(k):
     # Önceki sürümde girilen işler: tutar satış sayılır, geliş fiyatı 0 olur.
     if "satis" in k:
+        k.setdefault("dis_sayisi", 0)
         return k
     return {"doktor": k["klinik"], "tur": k["tur"], "alis": 0,
-            "satis": k["adet"] * k["fiyat"], "tarih": k["gelis"]}
+            "satis": k["adet"] * k["fiyat"], "dis_sayisi": k["adet"],
+            "tarih": k["gelis"]}
 
 
 MAVI, KOYU, ACIK, BEYAZ, YAZI = "#1565c0", "#0d47a1", "#e3f2fd", "#ffffff", "#10243e"
@@ -111,7 +120,7 @@ class Bolum:
             kayit = self.oku({ad: w.get().strip() for ad, w in self.f.items()})
         except ValueError:
             messagebox.showwarning("Hatalı bilgi", "Boş alan bırakmayın. Fiyatlar sayı, "
-                                   "tarih GG-AA-YYYY olmalı.")
+                                   "diş sayısı tam sayı, tarih GG-AA-YYYY olmalı.")
             return
         self.liste.append(kayit)
         kaydet(self.dosya, self.liste)
@@ -139,8 +148,12 @@ class Bolum:
 def is_oku(v):
     if not v["Doktor"] or not v["İş türü"]:
         raise ValueError
-    return {"doktor": v["Doktor"], "tur": v["İş türü"], "alis": sayi(v["Geliş fiyatı"]),
-            "satis": sayi(v["Satış fiyatı"]), "tarih": tarih(v["Tarih"])}
+    adet = dis_sayisi(v["Diş sayısı"])
+    return {"doktor": v["Doktor"], "tur": v["İş türü"],
+            "alis": sayi(v["Geliş birim fiyatı"]) * adet,
+            "satis": sayi(v["Satış birim fiyatı"]) * adet,
+            "dis_sayisi": adet,
+            "tarih": tarih(v["Tarih"])}
 
 
 def diger_oku(oku_isim, oku_miktar):
@@ -168,11 +181,12 @@ class Program:
 
         self.bolumler = [Bolum(
             self, "İşler", "isler.json", self.isler,
-            [("Doktor", []), ("İş türü", TURLER), ("Geliş fiyatı", None),
-             ("Satış fiyatı", None), ("Tarih", None)],
-            ["Tarih", "Doktor", "İş türü", "Geliş", "Satış", "Kâr"],
-            lambda k: (k["tarih"], k["doktor"], k["tur"], f"{k['alis']:.2f}",
-                       f"{k['satis']:.2f}", f"{k['satis'] - k['alis']:.2f}"), is_oku)]
+            [("Doktor", []), ("İş türü", TURLER), ("Geliş birim fiyatı", None),
+             ("Satış birim fiyatı", None), ("Diş sayısı", None), ("Tarih", None)],
+            ["Tarih", "Doktor", "İş türü", "Diş sayısı", "Geliş", "Satış", "Kâr"],
+            lambda k: (k["tarih"], k["doktor"], k["tur"], k["dis_sayisi"],
+                       f"{k['alis']:.2f}", f"{k['satis']:.2f}",
+                       f"{k['satis'] - k['alis']:.2f}"), is_oku)]
         doktor = self.bolumler[0].f["Doktor"]
         doktor.configure(postcommand=lambda: doktor.configure(
             values=sorted({k["doktor"] for k in self.isler})))
@@ -197,7 +211,7 @@ class Program:
         ttk.Button(ust, text="Göster", command=self.rapor).pack(side="left", padx=4)
         self.toplam = ttk.Label(s, font=("", 16, "bold"), foreground=KOYU)
         self.toplam.pack(side="bottom", anchor="w", padx=4, pady=6)
-        self.t_rapor = self.tablo(s, ["Ay", "Satış", "İş maliyeti", "Diğer gelir",
+        self.t_rapor = self.tablo(s, ["Ay", "Diş sayısı", "Satış", "İş maliyeti", "Diğer gelir",
                                       "Diğer gider", "Net kâr"])
         self.yenile()
 
@@ -221,7 +235,7 @@ class Program:
     def rapor(self):
         yil = self.yil.get().strip()
         self.t_rapor.delete(*self.t_rapor.get_children())
-        toplamlar = [0] * 5
+        toplamlar = [0] * 6
         for ay, ad in enumerate(AYLAR, 1):
             donem = f"-{ay:02d}-{yil}"
 
@@ -229,14 +243,19 @@ class Program:
                 return sum(k[alan] for k in liste if k["tarih"].endswith(donem))
 
             satis, alis = topla(self.isler, "satis"), topla(self.isler, "alis")
+            dis_sayisi = sum(k.get("dis_sayisi", 0) for k in self.isler
+                             if k["tarih"].endswith(donem))
             gelir = topla(self.gelirler, "gelirmiktar")
             gider = topla(self.giderler, "miktar")
-            degerler = [satis, alis, gelir, gider, satis - alis + gelir - gider]
+            degerler = [dis_sayisi, satis, alis, gelir, gider,
+                        satis - alis + gelir - gider]
             toplamlar = [a + b for a, b in zip(toplamlar, degerler)]
-            self.t_rapor.insert("", "end", values=[ad] + [f"{d:.2f}" for d in degerler])
+            parasal_degerler = [f"{d:.2f}" for d in degerler[1:]]
+            self.t_rapor.insert("", "end", values=[ad, dis_sayisi] + parasal_degerler)
         serit(self.t_rapor)
-        satis, alis, gelir, gider, net = toplamlar
-        self.toplam.config(text=f"{yil} toplam gelir: {satis + gelir:.2f} eur    "
+        dis_sayisi, satis, alis, gelir, gider, net = toplamlar
+        self.toplam.config(text=f"{yil} toplam diş sayısı: {dis_sayisi:.0f}    "
+                                f"toplam gelir: {satis + gelir:.2f} eur    "
                                 f"gider: {alis + gider:.2f} eur    net kâr: {net:.2f} eur")
 
     def yenile(self):
