@@ -9,9 +9,75 @@ from tkinter import messagebox, ttk
 
 KLASOR = os.path.dirname(os.path.abspath(__file__))
 BICIM = "%d-%m-%Y"
-TURLER = ["Zircon", "Cutback zircon", "Full zircon", "Laser metal", "Dolderli metal", "Implant", "Vizil", "Diğer"]
+TURLER = ["Zircon", "Cutback zircon", "Full zircon", "Laser metal", "Dolderli metal"]
 AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz",
          "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
+
+
+DILLER = ["Türkçe", "English", "Македонски", "Shqip"]
+PROFIL = {}
+# Türkçe metin: (İngilizce, Makedonca, Arnavutça)
+SOZLUK = {
+    "Diş Laboratuvarı Gelir-Gider": ("Dental Lab Ledger", "Приходи и расходи на забна лабораторија", "Financat e laboratorit dentar"),
+    "Doktor": ("Doctor", "Доктор", "Mjeku"),
+    "İş türü": ("Job type", "Вид работа", "Lloji i punës"),
+    "Diş sayısı": ("Teeth", "Број на заби", "Numri i dhëmbëve"),
+    "Diş başı geliş": ("Cost per tooth", "Набавна по заб", "Kosto për dhëmb"),
+    "Diş başı satış": ("Price per tooth", "Продажна по заб", "Çmimi për dhëmb"),
+    "Tarih": ("Date", "Датум", "Data"),
+    "Ekle": ("Add", "Додај", "Shto"),
+    "Seçileni sil": ("Delete selected", "Избриши избрано", "Fshi të zgjedhurën"),
+    "Sil": ("Delete", "Бришење", "Fshirje"),
+    "Seçili kayıt silinsin mi?": ("Delete the selected record?", "Да се избрише избраниот запис?", "Të fshihet regjistrimi i zgjedhur?"),
+    "Hatalı bilgi": ("Invalid input", "Погрешен внес", "Të dhëna të gabuara"),
+    "Boş alan bırakmayın. Fiyatlar sayı, tarih GG-AA-YYYY olmalı.": (
+        "Fill in all fields. Prices must be numbers, date DD-MM-YYYY.",
+        "Пополнете ги сите полиња. Цените мора да се броеви, датумот ДД-ММ-ГГГГ.",
+        "Plotësoni të gjitha fushat. Çmimet duhet të jenë numra, data DD-MM-VVVV."),
+    "Geliş": ("Cost", "Набавна", "Kosto"),
+    "Satış": ("Sales", "Продажба", "Shitje"),
+    "Kâr": ("Profit", "Добивка", "Fitimi"),
+    "İşler": ("Jobs", "Работи", "Punët"),
+    "Diğer gelirler": ("Other income", "Други приходи", "Të ardhura të tjera"),
+    "Diğer giderler": ("Other expenses", "Други расходи", "Shpenzime të tjera"),
+    "Açıklama": ("Description", "Опис", "Përshkrimi"),
+    "Miktar": ("Amount", "Износ", "Shuma"),
+    "Aylık / yıllık rapor": ("Monthly / yearly report", "Месечен / годишен извештај", "Raporti mujor / vjetor"),
+    "Yıl": ("Year", "Година", "Viti"),
+    "Göster": ("Show", "Прикажи", "Shfaq"),
+    "Ay": ("Month", "Месец", "Muaji"),
+    "İş maliyeti": ("Job costs", "Трошоци за работи", "Kosto e punëve"),
+    "Diğer gelir": ("Other income", "Друг приход", "Të ardhura tjera"),
+    "Diğer gider": ("Other expense", "Друг расход", "Shpenzim tjetër"),
+    "Net kâr": ("Net profit", "Нето добивка", "Fitimi neto"),
+    "Toplam gelir": ("Total income", "Вкупен приход", "Të ardhurat totale"),
+    "Toplam gider": ("Total expenses", "Вкупен расход", "Shpenzimet totale"),
+    "Ocak": ("January", "Јануари", "Janar"), "Şubat": ("February", "Февруари", "Shkurt"),
+    "Mart": ("March", "Март", "Mars"), "Nisan": ("April", "Април", "Prill"),
+    "Mayıs": ("May", "Мај", "Maj"), "Haziran": ("June", "Јуни", "Qershor"),
+    "Temmuz": ("July", "Јули", "Korrik"), "Ağustos": ("August", "Август", "Gusht"),
+    "Eylül": ("September", "Септември", "Shtator"), "Ekim": ("October", "Октомври", "Tetor"),
+    "Kasım": ("November", "Ноември", "Nëntor"), "Aralık": ("December", "Декември", "Dhjetor"),
+    "Profil": ("Profile", "Профил", "Profili"),
+    "Ad soyad": ("Full name", "Име и презиме", "Emri dhe mbiemri"),
+    "Laboratuvar adı": ("Lab name", "Име на лабораторијата", "Emri i laboratorit"),
+    "Telefon": ("Phone", "Телефон", "Telefoni"),
+    "Adres": ("Address", "Адреса", "Adresa"),
+    "Para birimi": ("Currency", "Валута", "Valuta"),
+    "Dil": ("Language", "Јазик", "Gjuha"),
+    "Kaydet": ("Save", "Зачувај", "Ruaj"),
+}
+
+
+def T(metin):
+    dil = PROFIL.get("dil", DILLER[0])
+    if dil == DILLER[0] or dil not in DILLER:
+        return metin
+    return SOZLUK[metin][DILLER.index(dil) - 1]
+
+
+def para():
+    return PROFIL.get("para", "EUR")
 
 
 def yukle(ad):
@@ -36,13 +102,6 @@ def sayi(metin):
     return x
 
 
-def dis_sayisi(metin):
-    x = int(metin.strip())
-    if x <= 0:
-        raise ValueError
-    return x
-
-
 def tarih(metin):
     return datetime.strptime(metin.strip(), BICIM).strftime(BICIM)
 
@@ -50,11 +109,9 @@ def tarih(metin):
 def eski_isi_cevir(k):
     # Önceki sürümde girilen işler: tutar satış sayılır, geliş fiyatı 0 olur.
     if "satis" in k:
-        k.setdefault("dis_sayisi", 0)
         return k
     return {"doktor": k["klinik"], "tur": k["tur"], "alis": 0,
-            "satis": k["adet"] * k["fiyat"], "dis_sayisi": k["adet"],
-            "tarih": k["gelis"]}
+            "satis": k["adet"] * k["fiyat"], "tarih": k["gelis"]}
 
 
 MAVI, KOYU, ACIK, BEYAZ, YAZI = "#1565c0", "#0d47a1", "#e3f2fd", "#ffffff", "#10243e"
@@ -101,7 +158,7 @@ class Bolum:
         form.pack(fill="x")
         self.f = {}
         for n, (ad, secenekler) in enumerate(alanlar):
-            ttk.Label(form, text=ad).grid(row=0, column=n, sticky="w", padx=4)
+            ttk.Label(form, text=T(ad)).grid(row=0, column=n, sticky="w", padx=4)
             w = (ttk.Combobox(form, values=secenekler, width=14, font="TkTextFont")
                  if secenekler is not None
                  else ttk.Entry(form, width=14, font="TkTextFont"))
@@ -111,16 +168,16 @@ class Bolum:
         self.f["Tarih"].insert(0, date.today().strftime(BICIM))
         dugme = ttk.Frame(s)
         dugme.pack(fill="x")
-        ttk.Button(dugme, text="Ekle", command=self.ekle).pack(side="left", padx=4)
-        ttk.Button(dugme, text="Seçileni sil", command=self.sil).pack(side="left", padx=4)
+        ttk.Button(dugme, text=T("Ekle"), command=self.ekle).pack(side="left", padx=4)
+        ttk.Button(dugme, text=T("Seçileni sil"), command=self.sil).pack(side="left", padx=4)
         self.t = program.tablo(s, sutunlar)
 
     def ekle(self):
         try:
             kayit = self.oku({ad: w.get().strip() for ad, w in self.f.items()})
         except ValueError:
-            messagebox.showwarning("Hatalı bilgi", "Boş alan bırakmayın. Fiyatlar sayı, "
-                                   "diş sayısı tam sayı, tarih GG-AA-YYYY olmalı.")
+            messagebox.showwarning(T("Hatalı bilgi"), T(
+                "Boş alan bırakmayın. Fiyatlar sayı, tarih GG-AA-YYYY olmalı."))
             return
         self.liste.append(kayit)
         kaydet(self.dosya, self.liste)
@@ -131,7 +188,7 @@ class Bolum:
 
     def sil(self):
         secim = self.t.selection()
-        if secim and messagebox.askyesno("Sil", "Seçili kayıt silinsin mi?"):
+        if secim and messagebox.askyesno(T("Sil"), T("Seçili kayıt silinsin mi?")):
             self.liste.pop(int(secim[0]))
             kaydet(self.dosya, self.liste)
             self.program.yenile()
@@ -148,11 +205,13 @@ class Bolum:
 def is_oku(v):
     if not v["Doktor"] or not v["İş türü"]:
         raise ValueError
-    adet = dis_sayisi(v["Diş sayısı"])
-    return {"doktor": v["Doktor"], "tur": v["İş türü"],
-            "alis": sayi(v["Geliş birim fiyatı"]) * adet,
-            "satis": sayi(v["Satış birim fiyatı"]) * adet,
-            "dis_sayisi": adet,
+    adet = int(v["Diş sayısı"])
+    if adet < 1:
+        raise ValueError
+    # alis ve satis toplam tutardır: diş başı fiyat x diş sayısı
+    return {"doktor": v["Doktor"], "tur": v["İş türü"], "adet": adet,
+            "alis": round(adet * sayi(v["Diş başı geliş"]), 2),
+            "satis": round(adet * sayi(v["Diş başı satış"]), 2),
             "tarih": tarih(v["Tarih"])}
 
 
@@ -167,26 +226,27 @@ def diger_oku(oku_isim, oku_miktar):
 
 class Program:
     def __init__(self, pencere):
+        PROFIL.clear()
+        PROFIL.update(yukle("profil.json") or {})
+        self.pencere = pencere
         self.isler = [eski_isi_cevir(k) for k in yukle("isler.json")]
         # "is_id" taşıyan gelirler işlerden gelmiştir; iki kez sayılmaz.
         self.gelirler = [k for k in yukle("kazanclar.json") if "is_id" not in k]
         self.giderler = yukle("harcamalar.json")
-        pencere.title("Diş Laboratuvarı Gelir-Gider")
-        pencere.geometry("1150x760")
+        pencere.title(T("Diş Laboratuvarı Gelir-Gider"))
         tema_uygula(pencere)
-        tk.Label(pencere, text="Diş Laboratuvarı Gelir-Gider", bg=MAVI, fg=BEYAZ,
+        tk.Label(pencere, text=PROFIL.get("lab") or T("Diş Laboratuvarı Gelir-Gider"), bg=MAVI, fg=BEYAZ,
                  font=("", 20, "bold"), anchor="w", padx=18, pady=12).pack(fill="x")
         self.sekmeler = ttk.Notebook(pencere)
         self.sekmeler.pack(fill="both", expand=True, padx=8, pady=8)
 
         self.bolumler = [Bolum(
             self, "İşler", "isler.json", self.isler,
-            [("Doktor", []), ("İş türü", TURLER), ("Geliş birim fiyatı", None),
-             ("Satış birim fiyatı", None), ("Diş sayısı", None), ("Tarih", None)],
-            ["Tarih", "Doktor", "İş türü", "Diş sayısı", "Geliş", "Satış", "Kâr"],
-            lambda k: (k["tarih"], k["doktor"], k["tur"], k["dis_sayisi"],
-                       f"{k['alis']:.2f}", f"{k['satis']:.2f}",
-                       f"{k['satis'] - k['alis']:.2f}"), is_oku)]
+            [("Doktor", []), ("İş türü", TURLER), ("Diş sayısı", None),
+             ("Diş başı geliş", None), ("Diş başı satış", None), ("Tarih", None)],
+            [T(x) for x in ("Tarih", "Doktor", "İş türü", "Diş sayısı", "Geliş", "Satış", "Kâr")],
+            lambda k: (k["tarih"], k["doktor"], k["tur"], k.get("adet", 1), f"{k['alis']:.2f}",
+                       f"{k['satis']:.2f}", f"{k['satis'] - k['alis']:.2f}"), is_oku)]
         doktor = self.bolumler[0].f["Doktor"]
         doktor.configure(postcommand=lambda: doktor.configure(
             values=sorted({k["doktor"] for k in self.isler})))
@@ -197,27 +257,29 @@ class Program:
             self.bolumler.append(Bolum(
                 self, baslik, dosya, liste,
                 [("Açıklama", None), ("Miktar", None), ("Tarih", None)],
-                ["Tarih", "Açıklama", "Miktar (eur)"],
+                [T("Tarih"), T("Açıklama"), f"{T('Miktar')} ({para()})"],
                 lambda k, i=isim, m=miktar: (k["tarih"], k[i], f"{k[m]:.2f}"),
                 diger_oku(isim, miktar)))
 
         s = self.sayfa("Aylık / yıllık rapor")
+        yil_metni = T("Yıl") + ":"
         ust = ttk.Frame(s)
         ust.pack(fill="x")
-        ttk.Label(ust, text="Yıl:").pack(side="left", padx=4)
+        ttk.Label(ust, text=yil_metni).pack(side="left", padx=4)
         self.yil = ttk.Entry(ust, width=8, font="TkTextFont")
         self.yil.insert(0, date.today().year)
         self.yil.pack(side="left")
-        ttk.Button(ust, text="Göster", command=self.rapor).pack(side="left", padx=4)
+        ttk.Button(ust, text=T("Göster"), command=self.rapor).pack(side="left", padx=4)
         self.toplam = ttk.Label(s, font=("", 16, "bold"), foreground=KOYU)
         self.toplam.pack(side="bottom", anchor="w", padx=4, pady=6)
-        self.t_rapor = self.tablo(s, ["Ay", "Diş sayısı", "Satış", "İş maliyeti", "Diğer gelir",
-                                      "Diğer gider", "Net kâr"])
+        self.t_rapor = self.tablo(s, [T(x) for x in (
+            "Ay", "Satış", "İş maliyeti", "Diğer gelir", "Diğer gider", "Net kâr")])
+        self.profil_sekmesi()
         self.yenile()
 
     def sayfa(self, ad):
         s = ttk.Frame(self.sekmeler, padding=8)
-        self.sekmeler.add(s, text=ad)
+        self.sekmeler.add(s, text=T(ad))
         return s
 
     def tablo(self, ana, sutunlar):
@@ -235,7 +297,7 @@ class Program:
     def rapor(self):
         yil = self.yil.get().strip()
         self.t_rapor.delete(*self.t_rapor.get_children())
-        toplamlar = [0] * 6
+        toplamlar = [0] * 5
         for ay, ad in enumerate(AYLAR, 1):
             donem = f"-{ay:02d}-{yil}"
 
@@ -243,20 +305,46 @@ class Program:
                 return sum(k[alan] for k in liste if k["tarih"].endswith(donem))
 
             satis, alis = topla(self.isler, "satis"), topla(self.isler, "alis")
-            dis_sayisi = sum(k.get("dis_sayisi", 0) for k in self.isler
-                             if k["tarih"].endswith(donem))
             gelir = topla(self.gelirler, "gelirmiktar")
             gider = topla(self.giderler, "miktar")
-            degerler = [dis_sayisi, satis, alis, gelir, gider,
-                        satis - alis + gelir - gider]
+            degerler = [satis, alis, gelir, gider, satis - alis + gelir - gider]
             toplamlar = [a + b for a, b in zip(toplamlar, degerler)]
-            parasal_degerler = [f"{d:.2f}" for d in degerler[1:]]
-            self.t_rapor.insert("", "end", values=[ad, dis_sayisi] + parasal_degerler)
+            self.t_rapor.insert("", "end", values=[T(ad)] + [f"{d:.2f}" for d in degerler])
         serit(self.t_rapor)
-        dis_sayisi, satis, alis, gelir, gider, net = toplamlar
-        self.toplam.config(text=f"{yil} toplam diş sayısı: {dis_sayisi:.0f}    "
-                                f"toplam gelir: {satis + gelir:.2f} eur    "
-                                f"gider: {alis + gider:.2f} eur    net kâr: {net:.2f} eur")
+        satis, alis, gelir, gider, net = toplamlar
+        self.toplam.config(text=f"{yil}    {T('Toplam gelir')}: {satis + gelir:.2f} {para()}    "
+                                f"{T('Toplam gider')}: {alis + gider:.2f} {para()}    "
+                                f"{T('Net kâr')}: {net:.2f} {para()}")
+
+    def profil_sekmesi(self):
+        s = self.sayfa("Profil")
+        kutular = {}
+        for n, (anahtar, ad) in enumerate((
+                ("ad", "Ad soyad"), ("lab", "Laboratuvar adı"), ("telefon", "Telefon"),
+                ("adres", "Adres"), ("para", "Para birimi"), ("dil", "Dil"))):
+            ttk.Label(s, text=T(ad)).grid(row=n, column=0, sticky="w", padx=8, pady=6)
+            if anahtar in ("para", "dil"):
+                w = ttk.Combobox(s, width=32, state="readonly", font="TkTextFont",
+                                 values=DILLER if anahtar == "dil" else ["EUR", "MKD", "ALL", "TRY"])
+                w.set(PROFIL.get(anahtar, DILLER[0] if anahtar == "dil" else "EUR"))
+            else:
+                w = ttk.Entry(s, width=34, font="TkTextFont")
+                w.insert(0, PROFIL.get(anahtar, ""))
+            w.grid(row=n, column=1, sticky="w", pady=6)
+            kutular[anahtar] = w
+
+        def yeniden_kur():
+            for w in self.pencere.winfo_children():
+                w.destroy()
+            yeni = Program(self.pencere)
+            yeni.sekmeler.select(yeni.sekmeler.tabs()[-1])
+
+        def profili_kaydet():
+            kaydet("profil.json", {a: w.get().strip() for a, w in kutular.items()})
+            self.pencere.after(10, yeniden_kur)
+
+        ttk.Button(s, text=T("Kaydet"), command=profili_kaydet).grid(
+            row=6, column=1, sticky="w", pady=12)
 
     def yenile(self):
         for bolum in self.bolumler:
@@ -266,6 +354,7 @@ class Program:
 
 if __name__ == "__main__":
     pencere = tk.Tk()
+    pencere.geometry("1150x760")
     try:
         Program(pencere)
     except json.JSONDecodeError:
