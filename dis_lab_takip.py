@@ -1,9 +1,10 @@
-
+"""Diş Laboratuvarı Gelir-Gider: işlerden kâr, aylık ve yıllık hesap."""
 import json
 import math
 import os
 import tkinter as tk
 from datetime import date, datetime
+from tkinter import font as tkfont
 from tkinter import messagebox, ttk
 
 KLASOR = os.path.dirname(os.path.abspath(__file__))
@@ -47,6 +48,39 @@ def eski_isi_cevir(k):
             "satis": k["adet"] * k["fiyat"], "tarih": k["gelis"]}
 
 
+MAVI, KOYU, ACIK, BEYAZ, YAZI = "#1565c0", "#0d47a1", "#e3f2fd", "#ffffff", "#10243e"
+
+
+def tema_uygula(pencere):
+    for ad in ("TkDefaultFont", "TkTextFont", "TkHeadingFont"):
+        tkfont.nametofont(ad).configure(size=13)
+    pencere.configure(background=BEYAZ)
+    st = ttk.Style(pencere)
+    st.theme_use("clam")
+    st.configure(".", background=BEYAZ, foreground=YAZI, bordercolor="#90caf9",
+                 lightcolor=BEYAZ, darkcolor=BEYAZ, focuscolor=MAVI)
+    st.configure("TNotebook", borderwidth=0)
+    st.configure("TNotebook.Tab", padding=(18, 9), background=ACIK, foreground=KOYU)
+    st.map("TNotebook.Tab", background=[("selected", MAVI)], foreground=[("selected", BEYAZ)])
+    st.configure("TButton", padding=(18, 8), background=MAVI, foreground=BEYAZ)
+    st.map("TButton", background=[("active", KOYU)])
+    for tur in ("TEntry", "TCombobox"):
+        st.configure(tur, padding=6, fieldbackground=BEYAZ)
+        st.map(tur, bordercolor=[("focus", MAVI)])
+    satir = tkfont.nametofont("TkDefaultFont").metrics("linespace") + 12
+    st.configure("Treeview", rowheight=satir, fieldbackground=BEYAZ)
+    st.map("Treeview", background=[("selected", MAVI)], foreground=[("selected", BEYAZ)])
+    st.configure("Treeview.Heading", background=KOYU, foreground=BEYAZ, padding=8)
+    st.map("Treeview.Heading", background=[("active", MAVI)])
+
+
+def serit(t):
+    # Satırlar okunabilsin diye bir beyaz, bir açık mavi.
+    t.tag_configure("cift", background=ACIK)
+    for n, oge in enumerate(t.get_children()):
+        t.item(oge, tags=("cift",) if n % 2 else ())
+
+
 class Bolum:
     """Form + liste: hem işler hem diğer gelir/giderler için."""
 
@@ -59,8 +93,9 @@ class Bolum:
         self.f = {}
         for n, (ad, secenekler) in enumerate(alanlar):
             ttk.Label(form, text=ad).grid(row=0, column=n, sticky="w", padx=4)
-            w = (ttk.Combobox(form, values=secenekler) if secenekler is not None
-                 else ttk.Entry(form))
+            w = (ttk.Combobox(form, values=secenekler, width=14, font="TkTextFont")
+                 if secenekler is not None
+                 else ttk.Entry(form, width=14, font="TkTextFont"))
             w.grid(row=1, column=n, sticky="ew", padx=4, pady=4)
             form.columnconfigure(n, weight=1)
             self.f[ad] = w
@@ -98,6 +133,7 @@ class Bolum:
                         key=lambda n: datetime.strptime(self.liste[n]["tarih"], BICIM))
         for n in sirali:
             self.t.insert("", "end", iid=str(n), values=self.satir(self.liste[n]))
+        serit(self.t)
 
 
 def is_oku(v):
@@ -123,7 +159,10 @@ class Program:
         self.gelirler = [k for k in yukle("kazanclar.json") if "is_id" not in k]
         self.giderler = yukle("harcamalar.json")
         pencere.title("Diş Laboratuvarı Gelir-Gider")
-        pencere.geometry("950x560")
+        pencere.geometry("1150x760")
+        tema_uygula(pencere)
+        tk.Label(pencere, text="Diş Laboratuvarı Gelir-Gider", bg=MAVI, fg=BEYAZ,
+                 font=("", 20, "bold"), anchor="w", padx=18, pady=12).pack(fill="x")
         self.sekmeler = ttk.Notebook(pencere)
         self.sekmeler.pack(fill="both", expand=True, padx=8, pady=8)
 
@@ -152,14 +191,14 @@ class Program:
         ust = ttk.Frame(s)
         ust.pack(fill="x")
         ttk.Label(ust, text="Yıl:").pack(side="left", padx=4)
-        self.yil = ttk.Entry(ust, width=8)
+        self.yil = ttk.Entry(ust, width=8, font="TkTextFont")
         self.yil.insert(0, date.today().year)
         self.yil.pack(side="left")
         ttk.Button(ust, text="Göster", command=self.rapor).pack(side="left", padx=4)
+        self.toplam = ttk.Label(s, font=("", 16, "bold"), foreground=KOYU)
+        self.toplam.pack(side="bottom", anchor="w", padx=4, pady=6)
         self.t_rapor = self.tablo(s, ["Ay", "Satış", "İş maliyeti", "Diğer gelir",
                                       "Diğer gider", "Net kâr"])
-        self.toplam = ttk.Label(s, font=("", 13, "bold"))
-        self.toplam.pack(anchor="w", padx=4)
         self.yenile()
 
     def sayfa(self, ad):
@@ -168,7 +207,7 @@ class Program:
         return s
 
     def tablo(self, ana, sutunlar):
-        t = ttk.Treeview(ana, columns=sutunlar, show="headings", height=13)
+        t = ttk.Treeview(ana, columns=sutunlar, show="headings", height=12)
         for b in sutunlar:
             t.heading(b, text=b)
             t.column(b, width=120)
@@ -195,6 +234,7 @@ class Program:
             degerler = [satis, alis, gelir, gider, satis - alis + gelir - gider]
             toplamlar = [a + b for a, b in zip(toplamlar, degerler)]
             self.t_rapor.insert("", "end", values=[ad] + [f"{d:.2f}" for d in degerler])
+        serit(self.t_rapor)
         satis, alis, gelir, gider, net = toplamlar
         self.toplam.config(text=f"{yil} toplam gelir: {satis + gelir:.2f} eur    "
                                 f"gider: {alis + gider:.2f} eur    net kâr: {net:.2f} eur")
