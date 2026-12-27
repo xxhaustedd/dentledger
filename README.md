@@ -12,9 +12,11 @@ A desktop app for dental labs to track income, expenses and profit, built with P
 - Profit analysis by job type and doctor
 - CSV export and printable doctor statements
 - Local lab profile
+- Password protection with encrypted records and auto-lock
+- Debt tracking, profit chart, backup and restore
 
 ## Requirements
-Python 3 with Tkinter. No extra packages are needed.
+Python 3 with Tkinter and the `cryptography` package (`pip install cryptography`). The released .exe needs neither.
 
 ## Usage
     python dis_lab_takip.py
