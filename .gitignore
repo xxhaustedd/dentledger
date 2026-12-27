@@ -3,3 +3,6 @@
 *.csv
 *.txt
 __pycache__/
+dist/
+build/
+*.spec
