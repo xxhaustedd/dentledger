@@ -803,6 +803,12 @@ class Program:
 if __name__ == "__main__":
     pencere = tk.Tk()
     pencere.geometry("1280x800")
+    # .exe içinde logo, PyInstaller'ın geçici klasöründen okunur.
+    ikon = os.path.join(getattr(sys, "_MEIPASS", KLASOR), "logo.ico")
+    try:
+        pencere.iconbitmap(default=ikon)
+    except tk.TclError:
+        pass
     try:
         pencere.state("zoomed")
     except tk.TclError:
