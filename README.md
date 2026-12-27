@@ -19,4 +19,7 @@ Python 3 with Tkinter. No extra packages are needed.
 ## Usage
     python dis_lab_takip.py
 
-Records are saved as JSON files in the same folder as the program.
+Records are saved as JSON files in the same folder as the program. 
+
+## Download
+Windows users can download `DentLedger.exe` from the [latest release](https://github.com/xxhaustedd/dentledger/releases/latest). No Python needed.
