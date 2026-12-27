@@ -1,11 +1,12 @@
 """Diş Laboratuvarı Gelir-Gider: işlerden kâr, aylık ve yıllık hesap."""
+import csv
 import json
 import math
 import os
 import tkinter as tk
 from datetime import date, datetime
 from tkinter import font as tkfont
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 KLASOR = os.path.dirname(os.path.abspath(__file__))
 BICIM = "%d-%m-%Y"
@@ -65,6 +66,24 @@ SOZLUK = {
     "Adres": ("Address", "Адреса", "Adresa"),
     "Para birimi": ("Currency", "Валута", "Valuta"),
     "Dil": ("Language", "Јазик", "Gjuha"),
+    "Güncelle": ("Update", "Ажурирај", "Përditëso"),
+    "Vazgeç": ("Cancel", "Откажи", "Anulo"),
+    "Ara": ("Search", "Пребарај", "Kërko"),
+    "Temizle": ("Clear", "Исчисти", "Pastro"),
+    "Başlangıç": ("From", "Од", "Nga"),
+    "Bitiş": ("To", "До", "Deri"),
+    "Tümü": ("All", "Сите", "Të gjitha"),
+    "Analiz": ("Analysis", "Анализа", "Analiza"),
+    "İş türüne göre": ("By job type", "По вид работа", "Sipas llojit të punës"),
+    "Doktorlara göre": ("By doctor", "По доктор", "Sipas mjekut"),
+    "Ciro": ("Revenue", "Промет", "Qarkullimi"),
+    "Döküm": ("Statement", "Преглед", "Pasqyra"),
+    "Fişi kaydet": ("Save statement", "Зачувај преглед", "Ruaj pasqyrën"),
+    "CSV aktar (maliyet dahil)": ("Export CSV (with costs)", "Извези CSV (со трошоци)", "Eksporto CSV (me kosto)"),
+    "Dosya kaydedildi.": ("File saved.", "Датотеката е зачувана.", "Skedari u ruajt."),
+    "Dosya kaydedilemedi.": ("Could not save the file.", "Датотеката не може да се зачува.", "Skedari nuk u ruajt."),
+    "Dönem": ("Period", "Период", "Periudha"),
+    "Toplam": ("Total", "Вкупно", "Totali"),
     "Kaydet": ("Save", "Зачувај", "Ruaj"),
 }
 
@@ -126,7 +145,7 @@ def tema_uygula(pencere):
     st.configure(".", background=BEYAZ, foreground=YAZI, bordercolor="#90caf9",
                  lightcolor=BEYAZ, darkcolor=BEYAZ, focuscolor=MAVI)
     st.configure("TNotebook", borderwidth=0)
-    st.configure("TNotebook.Tab", padding=(18, 9), background=ACIK, foreground=KOYU)
+    st.configure("TNotebook.Tab", padding=(12, 9), background=ACIK, foreground=KOYU)
     st.map("TNotebook.Tab", background=[("selected", MAVI)], foreground=[("selected", BEYAZ)])
     st.configure("TButton", padding=(18, 8), background=MAVI, foreground=BEYAZ)
     st.map("TButton", background=[("active", KOYU)])
@@ -147,12 +166,30 @@ def serit(t):
         t.item(oge, tags=("cift",) if n % 2 else ())
 
 
+def yaz(kutu, deger):
+    kutu.delete(0, "end")
+    kutu.insert(0, deger)
+
+
+def donemde(k, yil, ay):
+    _, a, y = k["tarih"].split("-")
+    return y == yil and (ay == T("Tümü") or int(a) == int(ay))
+
+
+def is_doldur(k):
+    adet = k.get("adet", 1)
+    return {"Doktor": k["doktor"], "İş türü": k["tur"], "Diş sayısı": adet,
+            "Diş başı geliş": round(k["alis"] / adet, 4),
+            "Diş başı satış": round(k["satis"] / adet, 4), "Tarih": k["tarih"]}
+
+
 class Bolum:
     """Form + liste: hem işler hem diğer gelir/giderler için."""
 
-    def __init__(self, program, baslik, dosya, liste, alanlar, sutunlar, satir, oku):
+    def __init__(self, program, baslik, dosya, liste, alanlar, sutunlar, satir, oku, doldur):
         self.program, self.dosya, self.liste = program, dosya, liste
-        self.satir, self.oku = satir, oku
+        self.satir, self.oku, self.doldur = satir, oku, doldur
+        self.duzenlenen, self.suzgec = None, lambda k: True
         s = program.sayfa(baslik)
         form = ttk.Frame(s)
         form.pack(fill="x")
@@ -168,9 +205,15 @@ class Bolum:
         self.f["Tarih"].insert(0, date.today().strftime(BICIM))
         dugme = ttk.Frame(s)
         dugme.pack(fill="x")
-        ttk.Button(dugme, text=T("Ekle"), command=self.ekle).pack(side="left", padx=4)
+        self.ekle_dugmesi = ttk.Button(dugme, text=T("Ekle"), command=self.ekle)
+        self.ekle_dugmesi.pack(side="left", padx=4)
+        ttk.Button(dugme, text=T("Vazgeç"),
+                   command=lambda: self.temizle(True)).pack(side="left", padx=4)
         ttk.Button(dugme, text=T("Seçileni sil"), command=self.sil).pack(side="left", padx=4)
+        self.ust = ttk.Frame(s)
+        self.ust.pack(fill="x")
         self.t = program.tablo(s, sutunlar)
+        self.t.bind("<Double-1>", self.duzenle)
 
     def ekle(self):
         try:
@@ -179,23 +222,43 @@ class Bolum:
             messagebox.showwarning(T("Hatalı bilgi"), T(
                 "Boş alan bırakmayın. Fiyatlar sayı, tarih GG-AA-YYYY olmalı."))
             return
-        self.liste.append(kayit)
+        duzenleme = self.duzenlenen is not None
+        if duzenleme:
+            self.liste[self.duzenlenen] = kayit
+        else:
+            self.liste.append(kayit)
         kaydet(self.dosya, self.liste)
+        self.temizle(duzenleme)
+        self.program.yenile()
+
+    def temizle(self, tarih_de=False):
+        self.duzenlenen = None
+        self.ekle_dugmesi.config(text=T("Ekle"))
         for ad, w in self.f.items():
             if ad != "Tarih":
                 w.delete(0, "end")
-        self.program.yenile()
+            elif tarih_de:
+                yaz(w, date.today().strftime(BICIM))
+
+    def duzenle(self, olay):
+        oge = self.t.identify_row(olay.y)
+        if oge:
+            self.duzenlenen = int(oge)
+            for ad, deger in self.doldur(self.liste[int(oge)]).items():
+                yaz(self.f[ad], deger)
+            self.ekle_dugmesi.config(text=T("Güncelle"))
 
     def sil(self):
         secim = self.t.selection()
         if secim and messagebox.askyesno(T("Sil"), T("Seçili kayıt silinsin mi?")):
+            self.temizle(True)
             self.liste.pop(int(secim[0]))
             kaydet(self.dosya, self.liste)
             self.program.yenile()
 
     def yenile(self):
         self.t.delete(*self.t.get_children())
-        sirali = sorted(range(len(self.liste)), reverse=True,
+        sirali = sorted((n for n, k in enumerate(self.liste) if self.suzgec(k)), reverse=True,
                         key=lambda n: datetime.strptime(self.liste[n]["tarih"], BICIM))
         for n in sirali:
             self.t.insert("", "end", iid=str(n), values=self.satir(self.liste[n]))
@@ -246,7 +309,8 @@ class Program:
              ("Diş başı geliş", None), ("Diş başı satış", None), ("Tarih", None)],
             [T(x) for x in ("Tarih", "Doktor", "İş türü", "Diş sayısı", "Geliş", "Satış", "Kâr")],
             lambda k: (k["tarih"], k["doktor"], k["tur"], k.get("adet", 1), f"{k['alis']:.2f}",
-                       f"{k['satis']:.2f}", f"{k['satis'] - k['alis']:.2f}"), is_oku)]
+                       f"{k['satis']:.2f}", f"{k['satis'] - k['alis']:.2f}"), is_oku, is_doldur)]
+        self.suzgec_kur(self.bolumler[0])
         doktor = self.bolumler[0].f["Doktor"]
         doktor.configure(postcommand=lambda: doktor.configure(
             values=sorted({k["doktor"] for k in self.isler})))
@@ -259,7 +323,9 @@ class Program:
                 [("Açıklama", None), ("Miktar", None), ("Tarih", None)],
                 [T("Tarih"), T("Açıklama"), f"{T('Miktar')} ({para()})"],
                 lambda k, i=isim, m=miktar: (k["tarih"], k[i], f"{k[m]:.2f}"),
-                diger_oku(isim, miktar)))
+                diger_oku(isim, miktar),
+                lambda k, i=isim, m=miktar: {"Açıklama": k[i], "Miktar": k[m],
+                                             "Tarih": k["tarih"]}))
 
         s = self.sayfa("Aylık / yıllık rapor")
         yil_metni = T("Yıl") + ":"
@@ -274,6 +340,8 @@ class Program:
         self.toplam.pack(side="bottom", anchor="w", padx=4, pady=6)
         self.t_rapor = self.tablo(s, [T(x) for x in (
             "Ay", "Satış", "İş maliyeti", "Diğer gelir", "Diğer gider", "Net kâr")])
+        self.analiz_sekmesi()
+        self.dokum_sekmesi()
         self.profil_sekmesi()
         self.yenile()
 
@@ -316,6 +384,169 @@ class Program:
                                 f"{T('Toplam gider')}: {alis + gider:.2f} {para()}    "
                                 f"{T('Net kâr')}: {net:.2f} {para()}")
 
+    # 2) süzme
+    def suzgec_kur(self, b):
+        kutular = []
+        for n, ad in enumerate(("Doktor", "İş türü", "Başlangıç", "Bitiş")):
+            ttk.Label(b.ust, text=T(ad)).grid(row=0, column=n, sticky="w", padx=4)
+            w = (ttk.Combobox(b.ust, values=[""] + TURLER, width=14, font="TkTextFont")
+                 if ad == "İş türü" else ttk.Entry(b.ust, width=14, font="TkTextFont"))
+            w.grid(row=1, column=n, padx=4, pady=4)
+            kutular.append(w)
+
+        def uygula():
+            doktor, tur, bas, bit = (w.get().strip() for w in kutular)
+            try:
+                bas = datetime.strptime(bas, BICIM) if bas else datetime.min
+                bit = datetime.strptime(bit, BICIM) if bit else datetime.max
+            except ValueError:
+                messagebox.showwarning(T("Hatalı bilgi"), "DD-MM-YYYY")
+                return
+            b.suzgec = lambda k: (
+                doktor.lower() in k["doktor"].lower() and tur in ("", k["tur"])
+                and bas <= datetime.strptime(k["tarih"], BICIM) <= bit)
+            b.temizle(True)
+            b.yenile()
+
+        def sifirla():
+            for w in kutular:
+                w.delete(0, "end")
+            uygula()
+
+        for n, (ad, komut) in enumerate((("Ara", uygula), ("Temizle", sifirla)), 4):
+            ttk.Button(b.ust, text=T(ad), command=komut).grid(row=1, column=n, padx=4)
+
+    def donem_satiri(self, s):
+        ust = ttk.Frame(s)
+        ust.pack(fill="x")
+        kutular = []
+        for ad, degerler, ilk in (
+                ("Yıl", [], date.today().year),
+                ("Ay", [T("Tümü")] + [str(a) for a in range(1, 13)], T("Tümü"))):
+            ttk.Label(ust, text=T(ad) + ":").pack(side="left", padx=4)
+            w = ttk.Combobox(ust, values=degerler, width=8, font="TkTextFont")
+            w.set(ilk)
+            if degerler:
+                w.configure(state="readonly")
+            w.pack(side="left", padx=4)
+            kutular.append(w)
+        return ust, kutular
+
+    # 3) kırılım
+    def analiz_sekmesi(self):
+        s = self.sayfa("Analiz")
+        ust, self.an = self.donem_satiri(s)
+        ttk.Button(ust, text=T("Göster"), command=self.analiz).pack(side="left", padx=8)
+        self.kirilim = []
+        for baslik, alan, ad in (("İş türüne göre", "tur", "İş türü"),
+                                 ("Doktorlara göre", "doktor", "Doktor")):
+            ttk.Label(s, text=T(baslik), font=("", 15, "bold"),
+                      foreground=KOYU).pack(anchor="w", pady=(8, 0))
+            kutu = ttk.Frame(s)
+            kutu.pack(fill="both", expand=True)
+            t = self.tablo(kutu, [T(x) for x in (ad, "Diş sayısı", "Ciro", "Net kâr")])
+            t.configure(height=4)
+            self.kirilim.append((t, alan))
+
+    def analiz(self):
+        yil, ay = (w.get().strip() for w in self.an)
+        for t, alan in self.kirilim:
+            toplam = {}
+            for k in self.isler:
+                if donemde(k, yil, ay):
+                    d = toplam.setdefault(k[alan], [0, 0, 0])
+                    d[0] += k.get("adet", 1)
+                    d[1] += k["satis"]
+                    d[2] += k["satis"] - k["alis"]
+            t.delete(*t.get_children())
+            for ad, (dis, ciro, kar) in sorted(toplam.items(), key=lambda x: -x[1][2]):
+                t.insert("", "end", values=(ad, dis, f"{ciro:.2f}", f"{kar:.2f}"))
+            serit(t)
+
+    # 4 ve 5) döküm, dışa aktarma
+    def dokum_sekmesi(self):
+        s = self.sayfa("Döküm")
+        ust, self.dk = self.donem_satiri(s)
+        ttk.Label(ust, text=T("Doktor") + ":").pack(side="left", padx=4)
+        doktor = ttk.Combobox(ust, width=18, state="readonly", font="TkTextFont")
+        doktor.configure(postcommand=lambda: doktor.configure(
+            values=[T("Tümü")] + sorted({k["doktor"] for k in self.isler})))
+        doktor.set(T("Tümü"))
+        doktor.pack(side="left", padx=4)
+        self.dk.append(doktor)
+        dugme = ttk.Frame(s)
+        dugme.pack(fill="x", pady=8)
+        for ad, komut in (("Göster", self.dokum), ("Fişi kaydet", self.fis_kaydet),
+                          ("CSV aktar (maliyet dahil)", self.csv_aktar)):
+            ttk.Button(dugme, text=T(ad), command=komut).pack(side="left", padx=4)
+        self.fis = tk.Text(s, font=("Courier New", 12), bg=BEYAZ, fg=YAZI, wrap="none")
+        self.fis.pack(fill="both", expand=True)
+
+    def secili_isler(self):
+        yil, ay, doktor = (w.get().strip() for w in self.dk)
+        isler = [k for k in self.isler if donemde(k, yil, ay)
+                 and doktor in (T("Tümü"), k["doktor"])]
+        isler.sort(key=lambda k: datetime.strptime(k["tarih"], BICIM))
+        return yil, ay, doktor, isler
+
+    def dokum(self):
+        # Doktora verilecek fiş: maliyet ve kâr yazılmaz.
+        yil, ay, doktor, isler = self.secili_isler()
+        satirlar = [PROFIL[a] for a in ("lab", "ad", "telefon", "adres") if PROFIL.get(a)]
+        donem = yil if ay == T("Tümü") else f"{int(ay):02d}-{yil}"
+        satirlar += ["", f"{T('Doktor')}: {doktor}", f"{T('Dönem')}: {donem}", "-" * 56]
+        for k in isler:
+            satirlar.append(f"{k['tarih']}  {k['tur']:<18}{k.get('adet', 1):>4}"
+                            f"{k['satis']:>14.2f}")
+            if doktor == T("Tümü"):
+                satirlar.append(f"            {k['doktor']}")
+        satirlar += ["-" * 56, f"{T('Diş sayısı')}: {sum(k.get('adet', 1) for k in isler)}",
+                     f"{T('Toplam')}: {sum(k['satis'] for k in isler):.2f} {para()}"]
+        self.fis.config(state="normal")
+        self.fis.delete("1.0", "end")
+        self.fis.insert("1.0", "\n".join(satirlar))
+        self.fis.config(state="disabled")
+
+    def dosyaya_yaz(self, uzanti, yazici):
+        yil = self.dk[0].get().strip()
+        yol = filedialog.asksaveasfilename(defaultextension=uzanti,
+                                           initialfile=f"dokum-{yil}{uzanti}")
+        if not yol:
+            return
+        try:
+            with open(yol, "w", encoding="utf-8-sig", newline="") as f:
+                yazici(f)
+        except OSError:
+            messagebox.showerror("CSV / TXT", T("Dosya kaydedilemedi."))
+            return
+        messagebox.showinfo("CSV / TXT", T("Dosya kaydedildi."))
+
+    def fis_kaydet(self):
+        self.dokum()
+        self.dosyaya_yaz(".txt", lambda f: f.write(self.fis.get("1.0", "end")))
+
+    def csv_aktar(self):
+        yil, ay, doktor, isler = self.secili_isler()
+
+        def s(x):
+            return f"{x:.2f}".replace(".", ",")
+
+        satirlar = [[T(x) for x in ("Tarih", "Doktor", "İş türü", "Diş sayısı",
+                                    "Geliş", "Satış", "Kâr")]]
+        satirlar += [[k["tarih"], k["doktor"], k["tur"], k.get("adet", 1), s(k["alis"]),
+                      s(k["satis"]), s(k["satis"] - k["alis"])] for k in isler]
+        if doktor == T("Tümü"):
+            for liste, isim, alan, ad, isaret in (
+                    (self.gelirler, "gelirisim", "gelirmiktar", "Diğer gelir", 1),
+                    (self.giderler, "isim", "miktar", "Diğer gider", -1)):
+                for k in liste:
+                    if donemde(k, yil, ay):
+                        m = k[alan]
+                        satirlar.append([k["tarih"], k[isim], T(ad), "",
+                                         s(m) if isaret < 0 else "",
+                                         s(m) if isaret > 0 else "", s(isaret * m)])
+        self.dosyaya_yaz(".csv", lambda f: csv.writer(f, delimiter=";").writerows(satirlar))
+
     def profil_sekmesi(self):
         s = self.sayfa("Profil")
         kutular = {}
@@ -350,6 +581,8 @@ class Program:
         for bolum in self.bolumler:
             bolum.yenile()
         self.rapor()
+        self.analiz()
+        self.dokum()
 
 
 if __name__ == "__main__":
