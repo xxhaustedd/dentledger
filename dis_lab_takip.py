@@ -5,14 +5,18 @@ import math
 import os
 import shutil
 import sys
+import time
 import tkinter as tk
 from datetime import date, datetime
 from tkinter import font as tkfont
 from tkinter import filedialog, messagebox, ttk
 
+import kasa
+
 KLASOR = os.path.dirname(sys.executable if getattr(sys, "frozen", False)
                          else os.path.abspath(__file__))
-VERI = ["isler.json", "kazanclar.json", "harcamalar.json", "tahsilat.json", "profil.json"]
+ESKI = ["isler.json", "kazanclar.json", "harcamalar.json", "tahsilat.json", "profil.json"]
+VERI = ["veri.dat"]
 KIRMIZI = "#c62828"
 BICIM = "%d-%m-%Y"
 TURLER = ["Zircon", "Cutback zircon", "Full zircon", "Laser metal", "Dolderli metal"]
@@ -105,6 +109,29 @@ SOZLUK = {
     "Bu ay gider": ("Expenses this month", "Расход овој месец", "Shpenzimet këtë muaj"),
     "Bu ay net kâr": ("Net profit this month", "Добивка овој месец", "Fitimi këtë muaj"),
     "Bu ay diş sayısı": ("Teeth this month", "Заби овој месец", "Dhëmbë këtë muaj"),
+    "Şifre belirleyin": ("Set a password", "Поставете лозинка", "Vendosni një fjalëkalim"),
+    "Yeni şifre": ("New password", "Нова лозинка", "Fjalëkalimi i ri"),
+    "Şifre tekrar": ("Repeat password", "Повторете ја лозинката", "Përsëriteni fjalëkalimin"),
+    "Güvenlik sorusu (kendiniz yazın)": ("Security question (write your own)", "Безбедносно прашање (напишете свое)", "Pyetja e sigurisë (shkruani vetë)"),
+    "Cevap": ("Answer", "Одговор", "Përgjigjja"),
+    "Şifrenizi girin": ("Enter your password", "Внесете ја лозинката", "Shkruani fjalëkalimin"),
+    "Şifre": ("Password", "Лозинка", "Fjalëkalimi"),
+    "Giriş": ("Sign in", "Најави се", "Hyr"),
+    "Şifremi unuttum": ("Forgot password", "Ја заборавив лозинката", "Harrova fjalëkalimin"),
+    "Şifre yanlış.": ("Wrong password.", "Погрешна лозинка.", "Fjalëkalim i gabuar."),
+    "Cevap yanlış.": ("Wrong answer.", "Погрешен одговор.", "Përgjigje e gabuar."),
+    "Şifre en az 6 karakter olmalı.": ("Password needs at least 6 characters.", "Лозинката мора да има барем 6 знаци.", "Fjalëkalimi duhet të ketë së paku 6 shenja."),
+    "Şifreler aynı değil.": ("Passwords do not match.", "Лозинките не се исти.", "Fjalëkalimet nuk përputhen."),
+    "Güvenlik sorusu ve en az 3 harfli cevap girin.": ("Enter a question and an answer of 3+ letters.", "Внесете прашање и одговор од барем 3 букви.", "Shkruani pyetjen dhe përgjigjen me së paku 3 shkronja."),
+    "Eski şifresiz kayıt dosyaları silinsin mi?": ("Delete the old unencrypted record files?", "Да се избришат старите нешифрирани датотеки?", "Të fshihen skedarët e vjetër të pashifruar?"),
+    "Bu şifreyi bir yere not etmeyi unutmayın. Aksi takdirde programa erişemezseniz verileriniz de kaybolur.": (
+        "Remember to write this password down. Otherwise, if you cannot access the program, your data will be lost too.",
+        "Не заборавајте да ја запишете лозинката. Во спротивно, ако не можете да пристапите до програмата, ќе ги изгубите и податоците.",
+        "Mos harroni ta shënoni fjalëkalimin. Përndryshe, nëse nuk mund të hyni në program, do të humbni edhe të dhënat."),
+    "Cevabını yalnızca sizin bileceğiniz bir güvenlik sorusu seçin.": (
+        "Choose a security question whose answer only you know.",
+        "Изберете безбедносно прашање чиј одговор го знаете само вие.",
+        "Zgjidhni një pyetje sigurie, përgjigjen e së cilës e dini vetëm ju."),
     "Kaydet": ("Save", "Зачувај", "Ruaj"),
 }
 
@@ -121,18 +148,11 @@ def para():
 
 
 def yukle(ad):
-    try:
-        with open(os.path.join(KLASOR, ad), encoding="utf-8") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return []
+    return kasa.oku(ad)
 
 
 def kaydet(ad, veri):
-    yol = os.path.join(KLASOR, ad)
-    with open(yol + ".tmp", "w", encoding="utf-8") as f:
-        json.dump(veri, f, ensure_ascii=False, indent=2)
-    os.replace(yol + ".tmp", yol)
+    kasa.yaz(ad, veri)
 
 
 def sayi(metin):
@@ -727,7 +747,7 @@ class Program:
             return
         hedef = os.path.join(yer, "dentledger-yedek-" + damga())
         try:
-            kopyala(KLASOR, hedef)
+            kopyala(kasa.DIZIN, hedef)
         except OSError:
             messagebox.showerror("DentLedger", T("İşlem yapılamadı."))
             return
@@ -737,26 +757,29 @@ class Program:
         yer = filedialog.askdirectory()
         if not yer:
             return
-        var = [a for a in VERI if os.path.exists(os.path.join(yer, a))]
+        kaynak = os.path.join(yer, VERI[0])
         try:
-            if not set(var) - {"profil.json"} or os.path.samefile(yer, KLASOR):
+            if not os.path.exists(kaynak) or os.path.samefile(yer, kasa.DIZIN):
                 messagebox.showwarning("DentLedger", T("Bu klasörde yedek bulunamadı."))
                 return
-            for ad in var:
-                with open(os.path.join(yer, ad), encoding="utf-8") as f:
-                    json.load(f)
+            kasa.kontrol(kaynak)
             if not messagebox.askyesno("DentLedger", T("Mevcut kayıtların üzerine yazılsın mı?")):
                 return
-            # Yanlış yedek seçilirse diye mevcut kayıtlar önce saklanır.
-            kopyala(KLASOR, os.path.join(KLASOR, "geri-yukleme-oncesi-" + damga()))
-            kopyala(yer, KLASOR)
+            kopyala(kasa.DIZIN, os.path.join(kasa.DIZIN, "geri-yukleme-oncesi-" + damga()))
+            kopyala(yer, kasa.DIZIN)
         except (OSError, ValueError):
             messagebox.showerror("DentLedger", T("İşlem yapılamadı."))
             return
 
         def bastan():
+            # Yedeğin kendi şifresi sorulur.
+            self.pencere.withdraw()
             for w in self.pencere.winfo_children():
                 w.destroy()
+            if not kasa.giris(self.pencere, T):
+                self.pencere.destroy()
+                return
+            goster(self.pencere)
             Program(self.pencere)
 
         self.pencere.after(10, bastan)
@@ -800,6 +823,58 @@ class Program:
         self.borc_yenile()
 
 
+def goster(pencere):
+    pencere.deiconify()
+    try:
+        pencere.state("zoomed")
+    except tk.TclError:
+        pass
+
+
+def ilk_kurulum(pencere):
+    # Önceki sürümün şifresiz dosyaları varsa şifreli dosyaya aktarılır.
+    eski = {}
+    for ad in ESKI:
+        yol = os.path.join(KLASOR, ad)
+        if os.path.exists(yol):
+            with open(yol, encoding="utf-8") as f:
+                eski[ad] = json.load(f)
+    PROFIL.update(eski.get("profil.json", {}))
+    PROFIL["dil"] = kasa.dil_sec(pencere, ["English", "Türkçe", "Македонски", "Shqip"])
+    if not PROFIL["dil"]:
+        return False
+    if not kasa.kur(pencere, T, {**eski, "profil.json": dict(PROFIL)}):
+        return False
+    if eski and messagebox.askyesno("DentLedger", T("Eski şifresiz kayıt dosyaları silinsin mi?")):
+        for ad in eski:
+            os.remove(os.path.join(KLASOR, ad))
+    return True
+
+
+def otomatik_kilit(pencere, sure=600):
+    son, kilitli = [time.monotonic()], [False]
+
+    def hareket(_=None):
+        son[0] = time.monotonic()
+
+    for olay in ("<Key>", "<Button>", "<Motion>", "<MouseWheel>"):
+        pencere.bind_all(olay, hareket, add="+")
+
+    def denetle():
+        if not kilitli[0] and time.monotonic() - son[0] >= sure:
+            kilitli[0] = True
+            pencere.withdraw()  # ekrandaki bilgiler kaybolmaz, yalnızca gizlenir
+            if not kasa.giris(pencere, T):
+                pencere.destroy()
+                return
+            goster(pencere)
+            hareket()
+            kilitli[0] = False
+        pencere.after(5000, denetle)
+
+    denetle()
+
+
 if __name__ == "__main__":
     pencere = tk.Tk()
     pencere.geometry("1280x800")
@@ -809,15 +884,22 @@ if __name__ == "__main__":
         pencere.iconbitmap(default=ikon)
     except tk.TclError:
         pass
+    tema_uygula(pencere)
+    pencere.withdraw()
+    PROFIL["dil"] = kasa.dil() if os.path.exists(kasa.YOL) else "English"
     try:
-        pencere.state("zoomed")
-    except tk.TclError:
-        pass
-    try:
-        Program(pencere)
-    except json.JSONDecodeError:
-        messagebox.showerror("Dosya okunamadı", "Kayıt dosyalarından biri bozuk. "
-                             "Verileri ezmemek için program kapatılıyor.")
+        if os.path.exists(kasa.YOL):
+            acildi = kasa.giris(pencere, T)
+        else:
+            acildi = ilk_kurulum(pencere)
+        if acildi:
+            goster(pencere)
+            Program(pencere)
+            otomatik_kilit(pencere)
+    except (OSError, ValueError):
+        messagebox.showerror("DentLedger", T("İşlem yapılamadı."))
+        acildi = False
+    if not acildi:
         pencere.destroy()
     else:
         pencere.mainloop()
