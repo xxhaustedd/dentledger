@@ -24,4 +24,4 @@ Python 3 with Tkinter and the `cryptography` package (`pip install cryptography`
 Records are stored encrypted in %APPDATA%\DentLedger and protected by a password.
 
 ## Download
-Windows users can download `DentLedger.exe` from the [latest release](https://github.com/xxhaustedd/dentledger/releases/latest). No Python needed.
+Windows users can download `DentLedger-Setup-1.0.2.exe` from the [latest release](https://github.com/xxhaustedd/dentledger/releases/latest). No Python or internet needed.
