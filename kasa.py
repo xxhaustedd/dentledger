@@ -68,6 +68,13 @@ def _ac_anahtarla(anahtar):
     _veri = json.loads(_fernet.decrypt(_kasa["veri"].encode()))
 
 
+def _ortala(w):
+    w.update_idletasks()  # pencerenin gerçek boyutu hesaplansın
+    x = (w.winfo_screenwidth() - w.winfo_reqwidth()) // 2
+    y = (w.winfo_screenheight() - w.winfo_reqheight()) // 2
+    w.geometry(f"+{max(x, 0)}+{max(y, 0)}")
+
+
 def _form(pencere, baslik, alanlar, dugmeler, uyari=""):
     """alanlar: (etiket, gizli_mi). dugmeler: (metin, işlev); işlev True dönerse kapanır."""
     w = tk.Toplevel(pencere, bg="#ffffff", padx=28, pady=22)
@@ -93,6 +100,7 @@ def _form(pencere, baslik, alanlar, dugmeler, uyari=""):
     for metin, islev in dugmeler:
         ttk.Button(w, text=metin, command=lambda i=islev: calistir(i)).pack(fill="x", pady=3)
     w.bind("<Return>", lambda _: calistir(dugmeler[0][1]))
+    _ortala(w)
     w.wait_visibility()
     w.grab_set()
     kutular[0].focus_force()
@@ -129,6 +137,7 @@ def dil_sec(pencere, diller):
 
     for dil in diller:
         ttk.Button(w, text=dil, command=lambda d=dil: sec(d)).pack(fill="x", pady=4)
+    _ortala(w)
     w.wait_visibility()
     w.grab_set()
     w.focus_force()
