@@ -1,6 +1,6 @@
 # DentLedger
 
-A desktop app for dental labs to track income, expenses and profit, built with Python and Tkinter. The interface is in Turkish.
+A desktop app for dental labs to track income, expenses and profit, built with Python and Tkinter. Works fully offline, with a Turkish, English, Macedonian and Albanian interface.
 
 ## Features
 - Job records: doctor, job type, tooth count, cost/sale unit prices and date
@@ -8,6 +8,10 @@ A desktop app for dental labs to track income, expenses and profit, built with P
 - Automatic profit calculation
 - Tracking of other income and expenses
 - Monthly and yearly reports
+- Record editing, search and date filtering
+- Profit analysis by job type and doctor
+- CSV export and printable doctor statements
+- Local lab profile
 
 ## Requirements
 Python 3 with Tkinter. No extra packages are needed.

@@ -1,2 +1,5 @@
 *.json
 *.tmp
+*.csv
+*.txt
+__pycache__/
