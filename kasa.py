@@ -171,6 +171,28 @@ def kur(pencere, T, ilk_veri):
                  + "\n\n" + T("Cevabını yalnızca sizin bileceğiniz bir güvenlik sorusu seçin."))
 
 
+def soru_degistir(pencere, T):
+    """Mevcut şifreyle doğrulayıp güvenlik sorusunu ve cevabını değiştirir."""
+    def tamam(w, v):
+        sifre, soru, cevap = v
+        try:
+            anahtar = _coz(sifre, _kasa["sifre"])
+        except InvalidToken:
+            _uyar(w, T, "Şifre yanlış.")
+            return False
+        cevap = cevap.strip().casefold()
+        if not soru.strip() or len(cevap) < 3:
+            _uyar(w, T, "Güvenlik sorusu ve en az 3 harfli cevap girin.")
+            return False
+        _kasa["soru"], _kasa["cevap"] = soru.strip(), _sar(cevap, anahtar)
+        _diske()
+        return True
+
+    return _form(pencere, T("Güvenlik sorusunu değiştir"),
+                 [(T("Mevcut şifre"), True), (T("Yeni güvenlik sorusu"), False),
+                  (T("Yeni cevap"), True)], [(T("Kaydet"), tamam)])
+
+
 def giris(pencere, T):
     global _kasa
     _kasa = kontrol()

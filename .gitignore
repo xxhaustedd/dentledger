@@ -8,3 +8,4 @@ build/
 *.spec
 dist_setup/
 installer/
+*.pdf

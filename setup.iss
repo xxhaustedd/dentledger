@@ -1,14 +1,14 @@
 [Setup]
 AppId={{7B1E4C2A-9D35-4F7B-A6C1-2E8F5D0B93A4}
 AppName=DentLedger
-AppVersion=1.0.3
+AppVersion=1.0.4
 AppPublisher=xxhaustedd
 DefaultDirName={autopf}\DentLedger
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 OutputDir=installer
-OutputBaseFilename=DentLedger-Setup-1.0.3
+OutputBaseFilename=DentLedger-Setup-1.0.4
 SetupIconFile=logo.ico
 UninstallDisplayIcon={app}\DentLedger.exe
 Compression=lzma2

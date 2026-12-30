@@ -1,5 +1,4 @@
 """Diş Laboratuvarı Gelir-Gider: işlerden kâr, aylık ve yıllık hesap."""
-import csv
 import json
 import math
 import os
@@ -11,6 +10,7 @@ from datetime import date, datetime
 from tkinter import font as tkfont
 from tkinter import filedialog, messagebox, ttk
 
+import cikti
 import kasa
 
 KLASOR = os.path.dirname(sys.executable if getattr(sys, "frozen", False)
@@ -49,7 +49,7 @@ SOZLUK = {
     "Kâr": ("Profit", "Добивка", "Fitimi"),
     "İşler": ("Jobs", "Работи", "Punët"),
     "Diğer gelirler": ("Other income", "Други приходи", "Të ardhura të tjera"),
-    "Diğer giderler": ("Other expenses", "Други расходи", "Shpenzime të tjera"),
+    "Giderler": ("Other expenses", "Други расходи", "Shpenzime të tjera"),
     "Açıklama": ("Description", "Опис", "Përshkrimi"),
     "Miktar": ("Amount", "Износ", "Shuma"),
     "Aylık / yıllık rapor": ("Monthly / yearly report", "Месечен / годишен извештај", "Raporti mujor / vjetor"),
@@ -140,14 +140,37 @@ SOZLUK = {
     "İş türüne göre kâr": ("Profit by job type", "Добивка по вид работа", "Fitimi sipas llojit"),
     "Doktorlara göre ciro": ("Revenue by doctor", "Промет по доктор", "Qarkullimi sipas mjekut"),
     "Kayıt yok": ("No records", "Нема записи", "Nuk ka regjistrime"),
+    "Güvenlik sorusunu değiştir": ("Change security question", "Смени безбедносно прашање", "Ndrysho pyetjen e sigurisë"),
+    "Mevcut şifre": ("Current password", "Сегашна лозинка", "Fjalëkalimi aktual"),
+    "Yeni güvenlik sorusu": ("New security question", "Ново безбедносно прашање", "Pyetja e re e sigurisë"),
+    "Yeni cevap": ("New answer", "Нов одговор", "Përgjigjja e re"),
+    "Güvenlik sorusu değiştirildi.": ("Security question changed.", "Безбедносното прашање е сменето.", "Pyetja e sigurisë u ndryshua."),
+    "PDF kaydet": ("Save PDF", "Зачувај PDF", "Ruaj PDF"),
+    "TXT kaydet": ("Save TXT", "Зачувај TXT", "Ruaj TXT"),
+    "YEDEK_BILGI": (
+        "Back up saves a copy of all your records, in case this computer breaks.\n\n1. Plug in a USB stick.\n2. Press OK and choose the USB stick.\n3. A folder named dentledger-yedek-date is created there.\n\nThe copy opens with your current password. Do this regularly, for example every week.",
+        "Резервната копија ги зачувува сите записи, ако се расипе компјутерот.\n\n1. Приклучете USB.\n2. Притиснете OK и изберете го USB.\n3. Таму се создава папка dentledger-yedek-датум.\n\nКопијата се отвора со сегашната лозинка. Правете ја редовно, на пр. секоја недела.",
+        "Kopja rezervë ruan të gjitha regjistrimet, nëse prishet kompjuteri.\n\n1. Lidhni një USB.\n2. Shtypni OK dhe zgjidhni USB-në.\n3. Aty krijohet dosja dentledger-yedek-data.\n\nKopja hapet me fjalëkalimin aktual. Bëjeni rregullisht, p.sh. çdo javë."),
+    "GERI_BILGI": (
+        "Restore brings back the records from an earlier backup.\n\n1. Plug in the USB stick.\n2. Press OK and choose the dentledger-yedek-date folder.\n3. Confirm, then enter the password used when that backup was made.\n\nWarning: current records are replaced by the backup.",
+        "Враќањето ги враќа записите од постара копија.\n\n1. Приклучете го USB.\n2. Притиснете OK и изберете ја папката dentledger-yedek-датум.\n3. Потврдете и внесете ја лозинката од времето на копијата.\n\nВнимание: сегашните записи се заменуваат со копијата.",
+        "Rikthimi sjell regjistrimet nga një kopje e mëparshme.\n\n1. Lidhni USB-në.\n2. Shtypni OK dhe zgjidhni dosjen dentledger-yedek-data.\n3. Konfirmoni dhe shkruani fjalëkalimin e kohës së kopjes.\n\nKujdes: regjistrimet aktuale zëvendësohen me kopjen."),
+    "Yıllık toplam": ("Yearly total", "Годишно вкупно", "Totali vjetor"),
+    "Grafik / Analiz": ("Charts / Analysis", "Графикони / Анализа", "Grafikët / Analiza"),
     "Kaydet": ("Save", "Зачувај", "Ruaj"),
+}
+
+
+TURKCE = {
+    "YEDEK_BILGI": "Yedekle, bilgisayar bozulursa diye tüm kayıtlarınızın bir kopyasını alır.\n\n1. USB belleği takın.\n2. Tamam'a basıp USB belleği seçin.\n3. İçinde dentledger-yedek-tarih adlı bir klasör oluşur.\n\nYedek, şu anki şifrenizle açılır. Düzenli yapın, örneğin her hafta.",
+    "GERI_BILGI": "Geri yükle, daha önce aldığınız yedekteki kayıtları geri getirir.\n\n1. USB belleği takın.\n2. Tamam'a basıp dentledger-yedek-tarih klasörünü seçin.\n3. Onaylayın ve yedeği aldığınız zamanki şifreyi girin.\n\nDikkat: şu anki kayıtların yerine yedektekiler gelir.",
 }
 
 
 def T(metin):
     dil = PROFIL.get("dil", DILLER[0])
     if dil == DILLER[0] or dil not in DILLER:
-        return metin
+        return TURKCE.get(metin, metin)
     return SOZLUK[metin][DILLER.index(dil) - 1]
 
 
@@ -439,8 +462,6 @@ class Program:
         PROFIL.update(yukle("profil.json") or {})
         self.pencere = pencere
         self.isler = [eski_isi_cevir(k) for k in yukle("isler.json")]
-        # "is_id" taşıyan gelirler işlerden gelmiştir; iki kez sayılmaz.
-        self.gelirler = [k for k in yukle("kazanclar.json") if "is_id" not in k]
         self.giderler = yukle("harcamalar.json")
         self.tahsilatlar = yukle("tahsilat.json")
         pencere.title("DentLedger")
@@ -472,8 +493,7 @@ class Program:
             values=sorted({k["doktor"] for k in self.isler})))
 
         for baslik, dosya, liste, isim, miktar in (
-                ("Diğer gelirler", "kazanclar.json", self.gelirler, "gelirisim", "gelirmiktar"),
-                ("Diğer giderler", "harcamalar.json", self.giderler, "isim", "miktar")):
+                ("Giderler", "harcamalar.json", self.giderler, "isim", "miktar"),):
             self.bolumler.append(Bolum(
                 self, baslik, dosya, liste,
                 [("Açıklama", None), ("Miktar", None), ("Tarih", None)],
@@ -506,12 +526,12 @@ class Program:
         self.yil.insert(0, date.today().year)
         self.yil.pack(side="left")
         ttk.Button(ust, text=T("Göster"), command=self.rapor).pack(side="left", padx=4)
+        ttk.Button(ust, text=T("PDF kaydet"), command=self.rapor_pdf).pack(side="left", padx=4)
         self.toplam = ttk.Label(s, font=("", 16, "bold"), foreground=KOYU)
         self.toplam.pack(side="bottom", anchor="w", padx=4, pady=6)
         self.t_rapor = self.tablo(s, [T(x) for x in (
-            "Ay", "Satış", "İş maliyeti", "Diğer gelir", "Diğer gider", "Net kâr")])
+            "Ay", "Satış", "İş maliyeti", "Diğer gider", "Net kâr")])
         self.grafik_sekmesi()
-        self.analiz_sekmesi()
         self.dokum_sekmesi()
         self.profil_sekmesi()
         self.menu_kur(yan)
@@ -538,7 +558,7 @@ class Program:
     def rapor(self):
         yil = self.yil.get().strip()
         self.t_rapor.delete(*self.t_rapor.get_children())
-        toplamlar = [0] * 5
+        toplamlar = [0] * 4
         self.netler = []
         for ay, ad in enumerate(AYLAR, 1):
             donem = f"-{ay:02d}-{yil}"
@@ -547,16 +567,15 @@ class Program:
                 return sum(k[alan] for k in liste if k["tarih"].endswith(donem))
 
             satis, alis = topla(self.isler, "satis"), topla(self.isler, "alis")
-            gelir = topla(self.gelirler, "gelirmiktar")
             gider = topla(self.giderler, "miktar")
-            degerler = [satis, alis, gelir, gider, satis - alis + gelir - gider]
+            degerler = [satis, alis, gider, satis - alis - gider]
             toplamlar = [a + b for a, b in zip(toplamlar, degerler)]
-            self.netler.append(degerler[4])
+            self.netler.append(degerler[3])
             self.t_rapor.insert("", "end", values=[T(ad)] + [f"{d:.2f}" for d in degerler])
         serit(self.t_rapor)
         self.ciz_grafik()
-        satis, alis, gelir, gider, net = toplamlar
-        self.toplam.config(text=f"{yil}    {T('Toplam gelir')}: {satis + gelir:.2f} {para()}    "
+        satis, alis, gider, net = toplamlar
+        self.toplam.config(text=f"{yil}    {T('Toplam gelir')}: {satis:.2f} {para()}    "
                                 f"{T('Toplam gider')}: {alis + gider:.2f} {para()}    "
                                 f"{T('Net kâr')}: {net:.2f} {para()}")
 
@@ -608,36 +627,7 @@ class Program:
             kutular.append(w)
         return ust, kutular
 
-    # 3) kırılım
-    def analiz_sekmesi(self):
-        s = self.sayfa("Analiz")
-        ust, self.an = self.donem_satiri(s)
-        ttk.Button(ust, text=T("Göster"), command=self.analiz).pack(side="left", padx=8)
-        self.kirilim = []
-        for baslik, alan, ad in (("İş türüne göre", "tur", "İş türü"),
-                                 ("Doktorlara göre", "doktor", "Doktor")):
-            ttk.Label(s, text=T(baslik), font=("", 15, "bold"),
-                      foreground=KOYU).pack(anchor="w", pady=(8, 0))
-            kutu = ttk.Frame(s)
-            kutu.pack(fill="both", expand=True)
-            t = self.tablo(kutu, [T(x) for x in (ad, "Diş sayısı", "Ciro", "Net kâr")])
-            t.configure(height=4)
-            self.kirilim.append((t, alan))
 
-    def analiz(self):
-        yil, ay = (w.get().strip() for w in self.an)
-        for t, alan in self.kirilim:
-            toplam = {}
-            for k in self.isler:
-                if donemde(k, yil, ay):
-                    d = toplam.setdefault(k[alan], [0, 0, 0])
-                    d[0] += k.get("adet", 1)
-                    d[1] += k["satis"]
-                    d[2] += k["satis"] - k["alis"]
-            t.delete(*t.get_children())
-            for ad, (dis, ciro, kar) in sorted(toplam.items(), key=lambda x: -x[1][2]):
-                t.insert("", "end", values=(ad, dis, f"{ciro:.2f}", f"{kar:.2f}"))
-            serit(t)
 
     # 4 ve 5) döküm, dışa aktarma
     def dokum_sekmesi(self):
@@ -652,8 +642,8 @@ class Program:
         self.dk.append(doktor)
         dugme = ttk.Frame(s)
         dugme.pack(fill="x", pady=8)
-        for ad, komut in (("Göster", self.dokum), ("Fişi kaydet", self.fis_kaydet),
-                          ("CSV aktar (maliyet dahil)", self.csv_aktar)):
+        for ad, komut in (("Göster", self.dokum), ("PDF kaydet", self.fis_pdf),
+                          ("TXT kaydet", self.fis_kaydet)):
             ttk.Button(dugme, text=T(ad), command=komut).pack(side="left", padx=4)
         self.fis = tk.Text(s, font=("Courier New", 12), bg=BEYAZ, fg=YAZI, wrap="none")
         self.fis.pack(fill="both", expand=True)
@@ -696,35 +686,14 @@ class Program:
             with open(yol, "w", encoding="utf-8-sig", newline="") as f:
                 yazici(f)
         except OSError:
-            messagebox.showerror("CSV / TXT", T("Dosya kaydedilemedi."))
+            messagebox.showerror("DentLedger", T("Dosya kaydedilemedi."))
             return
-        messagebox.showinfo("CSV / TXT", T("Dosya kaydedildi."))
+        messagebox.showinfo("DentLedger", T("Dosya kaydedildi."))
 
     def fis_kaydet(self):
         self.dokum()
         self.dosyaya_yaz(".txt", lambda f: f.write(self.fis.get("1.0", "end").replace("\n", "\r\n")))
 
-    def csv_aktar(self):
-        yil, ay, doktor, isler = self.secili_isler()
-
-        def s(x):
-            return f"{x:.2f}".replace(".", ",")
-
-        satirlar = [[T(x) for x in ("Tarih", "Doktor", "İş türü", "Diş sayısı",
-                                    "Geliş", "Satış", "Kâr")]]
-        satirlar += [[k["tarih"], k["doktor"], k["tur"], k.get("adet", 1), s(k["alis"]),
-                      s(k["satis"]), s(k["satis"] - k["alis"])] for k in isler]
-        if doktor == T("Tümü"):
-            for liste, isim, alan, ad, isaret in (
-                    (self.gelirler, "gelirisim", "gelirmiktar", "Diğer gelir", 1),
-                    (self.giderler, "isim", "miktar", "Diğer gider", -1)):
-                for k in liste:
-                    if donemde(k, yil, ay):
-                        m = k[alan]
-                        satirlar.append([k["tarih"], k[isim], T(ad), "",
-                                         s(m) if isaret < 0 else "",
-                                         s(m) if isaret > 0 else "", s(isaret * m)])
-        self.dosyaya_yaz(".csv", lambda f: csv.writer(f, delimiter=";").writerows(satirlar))
 
     def eski_fiyatlar(self, alan):
         # Daha önce girilen diş başı fiyatlar; en son girilen en üstte, tekrarsız.
@@ -765,7 +734,7 @@ class Program:
         def topla(liste, alan):
             return sum(k[alan] for k in liste if k["tarih"].endswith(ay))
 
-        gelir = topla(self.isler, "satis") + topla(self.gelirler, "gelirmiktar")
+        gelir = topla(self.isler, "satis")
         gider = topla(self.isler, "alis") + topla(self.giderler, "miktar")
         dis = sum(k.get("adet", 1) for k in self.isler if k["tarih"].endswith(ay))
         is_sayisi = sum(k["tarih"].endswith(ay) for k in self.isler)
@@ -776,7 +745,7 @@ class Program:
             etiket.config(text=metin)
 
     def grafik_sekmesi(self):
-        s = self.sayfa("Grafik")
+        s = self.sayfa("Grafik / Analiz")
         ust = ttk.Frame(s)
         ust.pack(fill="x", pady=(0, 6))
         self.secim, self.g_dugmeler = "Net kâr", {}
@@ -792,12 +761,14 @@ class Program:
         ttk.Label(yil_kutu, text=T("Yıl") + ":").pack(side="left", padx=4)
         self.g_yil = ttk.Combobox(yil_kutu, width=8, font="TkTextFont")
         self.g_yil.configure(postcommand=lambda: self.g_yil.configure(values=sorted(
-            {k["tarih"][-4:] for k in self.isler + self.gelirler + self.giderler}
+            {k["tarih"][-4:] for k in self.isler + self.giderler}
             | {str(date.today().year)}, reverse=True)))
         self.g_yil.set(date.today().year)
         for olay in ("<<ComboboxSelected>>", "<Return>"):
             self.g_yil.bind(olay, lambda e: self.ciz_grafik())
         self.g_yil.pack(side="left")
+        ttk.Button(yil_kutu, text=T("PDF kaydet"), command=self.grafik_pdf).pack(
+            side="left", padx=6)
         self.cizim = tk.Canvas(s, bg=BEYAZ, highlightthickness=0)
         self.cizim.pack(fill="both", expand=True)
         self.cizim.bind("<Configure>", lambda e: self.ciz_grafik())
@@ -825,7 +796,6 @@ class Program:
             return [a[:16] for a, _ in sirali], [(ad, MAVI, [v for _, v in sirali])], True
         gelir, gider, adet, dis = ([0] * 12 for _ in range(4))
         for liste, alan, hedef in ((self.isler, "satis", gelir), (self.isler, "alis", gider),
-                                   (self.gelirler, "gelirmiktar", gelir),
                                    (self.giderler, "miktar", gider)):
             for k in liste:
                 if k["tarih"].endswith(yil):
@@ -842,6 +812,11 @@ class Program:
             "İş sayısı": [("İş sayısı", MAVI, adet)],
             "Diş sayısı": [("Diş sayısı", MAVI, dis)]}[ad]
         return [T(a)[:3] for a in AYLAR], seriler, ad not in ("İş sayısı", "Diş sayısı")
+
+    def toplam_etiketi(self, ad, cok_seri):
+        # Alınacaklar tüm zamanları kapsar, o yüzden "yıllık" denmez.
+        metin = T("Toplam" if self.secim == "Alınacaklar" else "Yıllık toplam")
+        return f"{T(ad)} - {metin}" if cok_seri else metin
 
     def ciz_grafik(self):
         for ad, b in self.g_dugmeler.items():
@@ -863,9 +838,9 @@ class Program:
         x = g - 12
         for ad, renk, degerler in reversed(seriler):
             c.create_text(x, 16, anchor="e", fill=renk, font=("", 13, "bold"),
-                          text=f"{T(ad) if len(seriler) > 1 else T('Toplam')}: "
+                          text=f"{self.toplam_etiketi(ad, len(seriler) > 1)}: "
                                f"{yazi(sum(degerler))}")
-            x -= 260
+            x -= 340
         tum = [v for _, _, degerler in seriler for v in degerler]
         if not tum:
             c.create_text(g / 2, y / 2, text=T("Kayıt yok"), fill=YAZI)
@@ -887,6 +862,59 @@ class Program:
             c.create_text(i * adim + adim / 2, y - 18, text=etiket, fill=YAZI)
         c.create_line(0, sifir, g, sifir, fill=KOYU)
 
+    def pdf_kaydet(self, ad, uret):
+        yol = filedialog.asksaveasfilename(defaultextension=".pdf", initialfile=ad + ".pdf",
+                                           filetypes=[("PDF", "*.pdf")])
+        if not yol:
+            return
+        try:
+            uret(yol)
+        except OSError:
+            messagebox.showerror("DentLedger", T("Dosya kaydedilemedi."))
+            return
+        messagebox.showinfo("DentLedger", T("Dosya kaydedildi."))
+
+    def rapor_pdf(self):
+        self.rapor()
+        yil = self.yil.get().strip()
+        t = self.t_rapor
+        sutunlar = [t.heading(c, "text") for c in t["columns"]]
+        satirlar = [t.item(n, "values") for n in t.get_children()]
+        baslik = f"{T('Aylık / yıllık rapor')} {yil} ({para()})"
+        ust = [PROFIL["lab"]] if PROFIL.get("lab") else []
+        self.pdf_kaydet(f"rapor-{yil}", lambda yol: cikti.tablo(
+            yol, baslik, ust, sutunlar, satirlar, [self.toplam.cget("text")]))
+
+    def grafik_pdf(self):
+        etiketler, seriler, parali = self.grafik_verisi()
+        baslik = T(self.secim)
+        if self.secim != "Alınacaklar":
+            baslik += " " + self.g_yil.get()
+        seriler = [(self.toplam_etiketi(a, len(seriler) > 1), renk, degerler)
+                   for a, renk, degerler in seriler]
+        self.pdf_kaydet("grafik", lambda yol: cikti.grafik(
+            yol, baslik, etiketler, seriler,
+            lambda v: f"{v:.0f} {para()}" if parali else f"{v:.0f}"))
+
+    def fis_pdf(self):
+        # Doktora verilir: maliyet ve kâr yazılmaz.
+        yil, ay, doktor, isler = self.secili_isler()
+        ust = [PROFIL[a] for a in ("lab", "ad", "adres") if PROFIL.get(a)]
+        donem = yil if ay == T("Tümü") else f"{int(ay):02d}-{yil}"
+        ust += [f"{T('Doktor')}: {doktor}", f"{T('Dönem')}: {donem}"]
+        hepsi = doktor == T("Tümü")
+        sutunlar = [T("Tarih")] + ([T("Doktor")] if hepsi else []) + [
+            T("İş türü"), T("Diş sayısı"), f"{T('Toplam')} ({para()})"]
+        satirlar = [[k["tarih"]] + ([k["doktor"]] if hepsi else []) + [
+            k["tur"], k.get("adet", 1), f"{k['satis']:.2f}"] for k in isler]
+        alt = [f"{T('Diş sayısı')}: {sum(k.get('adet', 1) for k in isler)}",
+               f"{T('Toplam')}: {sum(k['satis'] for k in isler):.2f} {para()}"]
+        if not hepsi:
+            toplam, odenen = self.borclar().get(doktor, (0, 0))
+            alt.append(f"{T('Alınacaklar')}: {toplam - odenen:.2f} {para()}")
+        self.pdf_kaydet(f"dokum-{donem}", lambda yol: cikti.tablo(
+            yol, T("Döküm"), ust, sutunlar, satirlar, alt))
+
     def menu_kur(self, yan):
         dugmeler = []
         for sayfa in self.sekmeler.tabs():
@@ -907,6 +935,8 @@ class Program:
                        command=komut).pack(side="bottom", fill="x")
 
     def yedekle(self):
+        if not messagebox.askokcancel(T("Yedekle"), T("YEDEK_BILGI")):
+            return
         yer = filedialog.askdirectory()
         if not yer:
             return
@@ -919,6 +949,8 @@ class Program:
         messagebox.showinfo("DentLedger", f"{T('Yedek alındı:')}\n{hedef}")
 
     def geri_yukle(self):
+        if not messagebox.askokcancel(T("Geri yükle"), T("GERI_BILGI")):
+            return
         yer = filedialog.askdirectory()
         if not yer:
             return
@@ -981,8 +1013,7 @@ class Program:
 
         def profili_kaydet():
             # Para birimi değişmeden önce her kayda kendi para birimi yazılır.
-            for dosya, liste in (("isler.json", self.isler), ("kazanclar.json", self.gelirler),
-                                 ("harcamalar.json", self.giderler),
+            for dosya, liste in (("isler.json", self.isler), ("harcamalar.json", self.giderler),
                                  ("tahsilat.json", self.tahsilatlar)):
                 kaydet(dosya, liste)
             kaydet("profil.json", {a: w.get().strip() for a, w in kutular.items()})
@@ -991,11 +1022,17 @@ class Program:
         ttk.Button(s, text=T("Kaydet"), command=profili_kaydet).grid(
             row=8, column=1, sticky="w", pady=12)
 
+        def soru():
+            if kasa.soru_degistir(self.pencere, T):
+                messagebox.showinfo("DentLedger", T("Güvenlik sorusu değiştirildi."))
+
+        ttk.Button(s, text=T("Güvenlik sorusunu değiştir"), command=soru).grid(
+            row=9, column=1, sticky="w")
+
     def yenile(self):
         for bolum in self.bolumler:
             bolum.yenile()
         self.rapor()
-        self.analiz()
         self.dokum()
         self.borc_yenile()
 
