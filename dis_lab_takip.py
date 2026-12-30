@@ -1,4 +1,5 @@
 """Diş Laboratuvarı Gelir-Gider: işlerden kâr, aylık ve yıllık hesap."""
+import calendar
 import json
 import math
 import os
@@ -19,7 +20,7 @@ ESKI = ["isler.json", "kazanclar.json", "harcamalar.json", "tahsilat.json", "pro
 VERI = ["veri.dat"]
 KIRMIZI = "#c62828"
 BICIM = "%d-%m-%Y"
-TURLER = ["Zircon", "Cutback zircon", "Full zircon", "Laser metal", "Dolderli metal"]
+TURLER = ["Zircon", "Cutback zircon", "Full zircon", "Laser metal", "Dolderli metal", "İskelet protez"]
 AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz",
          "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
 
@@ -40,16 +41,16 @@ SOZLUK = {
     "Sil": ("Delete", "Бришење", "Fshirje"),
     "Seçili kayıt silinsin mi?": ("Delete the selected record?", "Да се избрише избраниот запис?", "Të fshihet regjistrimi i zgjedhur?"),
     "Hatalı bilgi": ("Invalid input", "Погрешен внес", "Të dhëna të gabuara"),
-    "Boş alan bırakmayın. Fiyatlar sayı, tarih GG-AA-YYYY olmalı.": (
-        "Fill in all fields. Prices must be numbers, date DD-MM-YYYY.",
-        "Пополнете ги сите полиња. Цените мора да се броеви, датумот ДД-ММ-ГГГГ.",
-        "Plotësoni të gjitha fushat. Çmimet duhet të jenë numra, data DD-MM-VVVV."),
+    "Zorunlu alanları doldurun. Fiyatlar sayı, tarih GG-AA-YYYY olmalı.": (
+        "Fill in the required fields. Prices must be numbers, date DD-MM-YYYY.",
+        "Пополнете ги задолжителните полиња. Цените мора да се броеви, датумот ДД-ММ-ГГГГ.",
+        "Plotësoni fushat e detyrueshme. Çmimet duhet të jenë numra, data DD-MM-VVVV."),
     "Geliş": ("Cost", "Набавна", "Kosto"),
     "Satış": ("Sales", "Продажба", "Shitje"),
     "Kâr": ("Profit", "Добивка", "Fitimi"),
     "İşler": ("Jobs", "Работи", "Punët"),
     "Diğer gelirler": ("Other income", "Други приходи", "Të ardhura të tjera"),
-    "Giderler": ("Other expenses", "Други расходи", "Shpenzime të tjera"),
+    "Diğer giderler": ("Other expenses", "Други расходи", "Shpenzime të tjera"),
     "Açıklama": ("Description", "Опис", "Përshkrimi"),
     "Miktar": ("Amount", "Износ", "Shuma"),
     "Aylık / yıllık rapor": ("Monthly / yearly report", "Месечен / годишен извештај", "Raporti mujor / vjetor"),
@@ -155,6 +156,25 @@ SOZLUK = {
         "Restore brings back the records from an earlier backup.\n\n1. Plug in the USB stick.\n2. Press OK and choose the dentledger-yedek-date folder.\n3. Confirm, then enter the password used when that backup was made.\n\nWarning: current records are replaced by the backup.",
         "Враќањето ги враќа записите од постара копија.\n\n1. Приклучете го USB.\n2. Притиснете OK и изберете ја папката dentledger-yedek-датум.\n3. Потврдете и внесете ја лозинката од времето на копијата.\n\nВнимание: сегашните записи се заменуваат со копијата.",
         "Rikthimi sjell regjistrimet nga një kopje e mëparshme.\n\n1. Lidhni USB-në.\n2. Shtypni OK dhe zgjidhni dosjen dentledger-yedek-data.\n3. Konfirmoni dhe shkruani fjalëkalimin e kohës së kopjes.\n\nKujdes: regjistrimet aktuale zëvendësohen me kopjen."),
+    "Yapılacak ödemeler": ("Payables", "Обврски за плаќање", "Pagesat për t'u bërë"),
+    "Toplam borç": ("Total owed", "Вкупен долг", "Borxhi total"),
+    "Kalan": ("Remaining", "Преостанато", "Mbetja"),
+    "ek giderlere eklendi": ("added to other expenses", "додадено во други расходи", "u shtua te shpenzimet e tjera"),
+    "Doktorlara göre kâr": ("Profit by doctor", "Добивка по доктор", "Fitimi sipas mjekut"),
+    "İş türüne göre sayı": ("Jobs by type", "Работи по вид", "Punët sipas llojit"),
+    "Alınan / Ödenen": ("Received / Paid", "Примено / Платено", "Arkëtuar / Paguar"),
+    "Alınan": ("Received", "Примено", "Arkëtuar"),
+    "Yıllara göre net kâr": ("Net profit by year", "Нето добивка по години", "Fitimi neto sipas viteve"),
+    "Sabit giderler": ("Fixed expenses", "Фиксни расходи", "Shpenzime fikse"),
+    "SABIT_BILGI": ("Added to other expenses automatically every month, starting from the date you enter.",
+                    "Секој месец автоматски се додава во другите расходи, почнувајќи од внесениот датум.",
+                    "Shtohet automatikisht çdo muaj te shpenzimet e tjera, duke filluar nga data e shënuar."),
+    "5 aydan uzun süredir ödemeyen:": ("No payment for over 5 months:", "Без уплата повеќе од 5 месеци:", "Pa pagesë mbi 5 muaj:"),
+    "Otomatik yedek klasörü": ("Automatic backup folder", "Папка за автоматска копија", "Dosja e kopjes automatike"),
+    "Klasör seç": ("Choose folder", "Избери папка", "Zgjidh dosjen"),
+    "Otomatik yedeği kapat": ("Turn off auto backup", "Исклучи автоматска копија", "Fik kopjen automatike"),
+    "Kapalı": ("Off", "Исклучено", "Fikur"),
+    "Otomatik yedek alınamadı.": ("Automatic backup failed.", "Автоматската копија не успеа.", "Kopja automatike dështoi."),
     "Yıllık toplam": ("Yearly total", "Годишно вкупно", "Totali vjetor"),
     "Grafik / Analiz": ("Charts / Analysis", "Графикони / Анализа", "Grafikët / Analiza"),
     "Kaydet": ("Save", "Зачувај", "Ruaj"),
@@ -162,6 +182,7 @@ SOZLUK = {
 
 
 TURKCE = {
+    "SABIT_BILGI": "Girdiğiniz tarihten başlayarak her ay Diğer giderlere kendiliğinden eklenir.",
     "YEDEK_BILGI": "Yedekle, bilgisayar bozulursa diye tüm kayıtlarınızın bir kopyasını alır.\n\n1. USB belleği takın.\n2. Tamam'a basıp USB belleği seçin.\n3. İçinde dentledger-yedek-tarih adlı bir klasör oluşur.\n\nYedek, şu anki şifrenizle açılır. Düzenli yapın, örneğin her hafta.",
     "GERI_BILGI": "Geri yükle, daha önce aldığınız yedekteki kayıtları geri getirir.\n\n1. USB belleği takın.\n2. Tamam'a basıp dentledger-yedek-tarih klasörünü seçin.\n3. Onaylayın ve yedeği aldığınız zamanki şifreyi girin.\n\nDikkat: şu anki kayıtların yerine yedektekiler gelir.",
 }
@@ -315,11 +336,59 @@ def donemde(k, yil, ay):
     return y == yil and (ay == T("Tümü") or int(a) == int(ay))
 
 
+def ay_ekle(gun, n):
+    yil, ay = divmod(gun.year * 12 + gun.month - 1 + n, 12)
+    return date(yil, ay + 1, min(gun.day, calendar.monthrange(yil, ay + 1)[1]))
+
+
+def sabit_uret(sabitler, giderler, bugun):
+    """Günü gelmiş ayları giderlere ekler; 'son' silinen kaydın geri gelmesini önler."""
+    eklendi = False
+    for k in sabitler:
+        ilk = datetime.strptime(k["tarih"], BICIM).date()
+        n = 0
+        while (gun := ay_ekle(ilk, n)) <= bugun:
+            n += 1
+            ay = gun.strftime("%Y-%m")
+            if ay <= k.get("son", ""):
+                continue
+            yeni = {"isim": k["isim"], "miktar": k["miktar"], "tarih": gun.strftime(BICIM)}
+            if "_asil" in k:  # girildiği para birimi korunur
+                asil = dict(yeni, miktar=k["_asil"]["miktar"], para=k["_asil"]["para"])
+                yeni["_asil"] = asil
+                k["_asil"]["son"] = ay
+            giderler.append(yeni)
+            k["son"], eklendi = ay, True
+    return eklendi
+
+
+def gecikenler(isler, tahsilatlar, bugun):
+    """Borcu olup 5 aydan uzun süredir ödemeyen doktorlar."""
+    gun = lambda k: datetime.strptime(k["tarih"], BICIM).date()
+    sinir, sonuc = ay_ekle(bugun, -5), []
+    for doktor in {k["doktor"] for k in isler}:
+        odemeler = [k for k in tahsilatlar if k["doktor"] == doktor]
+        kalan = sum(k["miktar"] for k in odemeler)
+        # Ödemeler en eski işten başlayarak düşülür.
+        for k in sorted((k for k in isler if k["doktor"] == doktor), key=gun):
+            kalan -= k["satis"]
+            if kalan < -0.005:
+                if max([gun(k), *map(gun, odemeler)]) < sinir:
+                    sonuc.append(doktor)
+                break
+    return sorted(sonuc)
+
+
+# Seçili yıla bağlı olmayan grafikler.
+TUM_ZAMAN = ("Alınacaklar", "Yıllara göre net kâr")
+
+
 def is_doldur(k):
     adet = k.get("adet", 1)
-    return {"Doktor": k["doktor"], "İş türü": k["tur"], "Diş sayısı": adet,
-            "Diş başı geliş": round(k["alis"] / adet, 4),
-            "Diş başı satış": round(k["satis"] / adet, 4), "Tarih": k["tarih"]}
+    bolen = adet or 1
+    return {"Doktor": k["doktor"], "İş türü": k["tur"], "Diş sayısı": adet or "",
+            "Diş başı geliş": "" if k.get("gidersiz") else round(k["alis"] / bolen, 4),
+            "Diş başı satış": round(k["satis"] / bolen, 4), "Tarih": k["tarih"]}
 
 
 def kopyala(kaynak, hedef):
@@ -387,10 +456,13 @@ class Bolum:
             kayit = self.oku({ad: w.get().strip() for ad, w in self.f.items()})
         except ValueError:
             messagebox.showwarning(T("Hatalı bilgi"), T(
-                "Boş alan bırakmayın. Fiyatlar sayı, tarih GG-AA-YYYY olmalı."))
+                "Zorunlu alanları doldurun. Fiyatlar sayı, tarih GG-AA-YYYY olmalı."))
             return
         duzenleme = self.duzenlenen is not None
         if duzenleme:
+            eski = self.liste[self.duzenlenen]
+            if "son" in eski:
+                kayit["son"] = eski["son"]
             self.liste[self.duzenlenen] = kayit
         else:
             self.liste.append(kayit)
@@ -437,13 +509,14 @@ class Bolum:
 def is_oku(v):
     if not v["Doktor"] or not v["İş türü"]:
         raise ValueError
-    adet = int(v["Diş sayısı"])
-    if adet < 1:
+    adet = int(v["Diş sayısı"] or 0)
+    if adet < 0 or (v["Diş sayısı"] and not adet):
         raise ValueError
-    # alis ve satis toplam tutardır: diş başı fiyat x diş sayısı
-    return {"doktor": v["Doktor"], "tur": v["İş türü"], "adet": adet,
-            "alis": round(adet * sayi(v["Diş başı geliş"]), 2),
-            "satis": round(adet * sayi(v["Diş başı satış"]), 2),
+    # alis ve satis toplam tutardır; diş sayısı boşsa yazılan fiyat toplamdır
+    carpan, gelis = adet or 1, v["Diş başı geliş"]
+    return {"doktor": v["Doktor"], "tur": v["İş türü"], "adet": adet, "gidersiz": not gelis,
+            "alis": round(carpan * sayi(gelis), 2) if gelis else 0,
+            "satis": round(carpan * sayi(v["Diş başı satış"]), 2),
             "tarih": tarih(v["Tarih"])}
 
 
@@ -464,6 +537,9 @@ class Program:
         self.isler = [eski_isi_cevir(k) for k in yukle("isler.json")]
         self.giderler = yukle("harcamalar.json")
         self.tahsilatlar = yukle("tahsilat.json")
+        self.odemeler = yukle("odemeler.json")
+        self.sabitler = yukle("sabit.json")
+        pencere.protocol("WM_DELETE_WINDOW", self.kapat)
         pencere.title("DentLedger")
         tema_uygula(pencere)
         tk.Label(pencere, text=PROFIL.get("lab") or "DentLedger", bg=MAVI, fg=BEYAZ,
@@ -481,7 +557,8 @@ class Program:
             [("Doktor", []), ("İş türü", TURLER), ("Diş sayısı", None),
              ("Diş başı geliş", []), ("Diş başı satış", []), ("Tarih", None)],
             [T(x) for x in ("Tarih", "Doktor", "İş türü", "Diş sayısı", "Geliş", "Satış", "Kâr")],
-            lambda k: (k["tarih"], k["doktor"], k["tur"], k.get("adet", 1), f"{k['alis']:.2f}",
+            lambda k: (k["tarih"], k["doktor"], k["tur"], k.get("adet", 1) or "-",
+                       T("ek giderlere eklendi") if k.get("gidersiz") else f"{k['alis']:.2f}",
                        f"{k['satis']:.2f}", f"{k['satis'] - k['alis']:.2f}"), is_oku, is_doldur)]
         self.suzgec_kur(self.bolumler[0])
         for ad, alan in (("Diş başı geliş", "alis"), ("Diş başı satış", "satis")):
@@ -493,7 +570,7 @@ class Program:
             values=sorted({k["doktor"] for k in self.isler})))
 
         for baslik, dosya, liste, isim, miktar in (
-                ("Giderler", "harcamalar.json", self.giderler, "isim", "miktar"),):
+                ("Diğer giderler", "harcamalar.json", self.giderler, "isim", "miktar"),):
             self.bolumler.append(Bolum(
                 self, baslik, dosya, liste,
                 [("Açıklama", None), ("Miktar", None), ("Tarih", None)],
@@ -516,6 +593,32 @@ class Program:
         self.t_borc = self.tablo(borc.ust, [T(x) for x in (
             "Doktor", "Toplam iş", "Ödenen", "Alınacaklar")])
         self.t_borc.configure(height=5)
+        self.gecikme = ttk.Label(borc.ust, foreground=KIRMIZI, font=("", 13, "bold"), wraplength=900)
+        self.gecikme.pack(anchor="w", padx=4)
+
+        odeme = Bolum(
+            self, "Yapılacak ödemeler", "odemeler.json", self.odemeler,
+            [("Açıklama", None), ("Miktar", None), ("Tarih", None)],
+            [T("Tarih"), T("Açıklama"), f"{T('Ödenen')} ({para()})"],
+            lambda k: (k["tarih"], k["isim"], f"{k['miktar']:.2f}"),
+            diger_oku("isim", "miktar"),
+            lambda k: {"Açıklama": k["isim"], "Miktar": k["miktar"], "Tarih": k["tarih"]})
+        self.bolumler.append(odeme)
+        self.odeme_ozeti = ttk.Label(odeme.ust, font=("", 16, "bold"), foreground=KOYU)
+        self.odeme_ozeti.pack(anchor="w", padx=4, pady=(8, 0))
+        self.t_gider = self.tablo(odeme.ust, [T("Tarih"), T("Doktor"), T("İş türü"),
+                                              f"{T('Geliş')} ({para()})"])
+        self.t_gider.configure(height=5)
+
+        sabit = Bolum(
+            self, "Sabit giderler", "sabit.json", self.sabitler,
+            [("Açıklama", None), ("Miktar", None), ("Tarih", None)],
+            [T("Tarih"), T("Açıklama"), f"{T('Miktar')} ({para()})"],
+            lambda k: (k["tarih"], k["isim"], f"{k['miktar']:.2f}"),
+            diger_oku("isim", "miktar"),
+            lambda k: {"Açıklama": k["isim"], "Miktar": k["miktar"], "Tarih": k["tarih"]})
+        self.bolumler.append(sabit)
+        ttk.Label(sabit.ust, text=T("SABIT_BILGI"), wraplength=800).pack(anchor="w", padx=4, pady=6)
 
         s = self.sayfa("Aylık / yıllık rapor")
         yil_metni = T("Yıl") + ":"
@@ -662,11 +765,11 @@ class Program:
         donem = yil if ay == T("Tümü") else f"{int(ay):02d}-{yil}"
         satirlar += ["", f"{T('Doktor')}: {doktor}", f"{T('Dönem')}: {donem}", "-" * 56]
         for k in isler:
-            satirlar.append(f"{k['tarih']}  {k['tur']:<18}{k.get('adet', 1):>4}"
+            satirlar.append(f"{k['tarih']}  {k['tur']:<18}{k.get('adet', 1) or '-':>4}"
                             f"{k['satis']:>14.2f}")
             if doktor == T("Tümü"):
                 satirlar.append(f"            {k['doktor']}")
-        satirlar += ["-" * 56, f"{T('Diş sayısı')}: {sum(k.get('adet', 1) for k in isler)}",
+        satirlar += ["-" * 56, f"{T('İş sayısı')}: {len(isler)}",
                      f"{T('Toplam')}: {sum(k['satis'] for k in isler):.2f} {para()}"]
         if doktor != T("Tümü"):
             is_, odenen = self.borclar().get(doktor, (0, 0))
@@ -698,7 +801,8 @@ class Program:
     def eski_fiyatlar(self, alan):
         # Daha önce girilen diş başı fiyatlar; en son girilen en üstte, tekrarsız.
         return list(dict.fromkeys(
-            f"{round(k[alan] / k.get('adet', 1), 4):g}" for k in reversed(self.isler)))
+            f"{round(k[alan] / k['adet'] if 'adet' in k else k[alan], 4):g}"
+            for k in reversed(self.isler) if k.get("adet", 1) and k[alan]))
 
     def borclar(self):
         d = {}
@@ -707,6 +811,37 @@ class Program:
         for k in self.tahsilatlar:
             d.setdefault(k["doktor"], [0, 0])[1] += k["miktar"]
         return d
+
+    def gecikme_metni(self):
+        adlar = gecikenler(self.isler, self.tahsilatlar, date.today())
+        return f"{T('5 aydan uzun süredir ödemeyen:')} {', '.join(adlar)}" if adlar else ""
+
+    def kapat(self):
+        yer = PROFIL.get("yedek")
+        if yer:
+            try:
+                # Klasör yoksa (USB takılı değil) yenisi oluşturulmaz, uyarılır.
+                if not os.path.isdir(yer):
+                    raise OSError
+                kopyala(kasa.DIZIN, os.path.join(yer, "dentledger-yedek-" + damga()[:8]))
+            except OSError:
+                messagebox.showwarning("DentLedger", f"{T('Otomatik yedek alınamadı.')}\n{yer}")
+        self.pencere.destroy()
+
+    def odeme_yenile(self):
+        # Gideri yazılan her iş borçtur; ödemeler toplamdan düşülür.
+        isler = sorted((k for k in self.isler if k["alis"] > 0), reverse=True,
+                       key=lambda k: datetime.strptime(k["tarih"], BICIM))
+        self.t_gider.delete(*self.t_gider.get_children())
+        for k in isler:
+            self.t_gider.insert("", "end", values=(
+                k["tarih"], k["doktor"], k["tur"], f"{k['alis']:.2f}"))
+        serit(self.t_gider)
+        borc = sum(k["alis"] for k in isler)
+        odenen = sum(k["miktar"] for k in self.odemeler)
+        self.odeme_ozeti.config(text="    ".join(
+            f"{T(ad)}: {x:.2f} {para()}" for ad, x in
+            (("Toplam borç", borc), ("Ödenen", odenen), ("Kalan", borc - odenen))))
 
     def kart_kur(self, ana):
         kutu = ttk.Frame(ana)
@@ -729,6 +864,12 @@ class Program:
             self.t_borc.insert("", "end", values=(
                 ad, f"{toplam:.2f}", f"{odenen:.2f}", f"{toplam - odenen:.2f}"))
         serit(self.t_borc)
+        geciken = gecikenler(self.isler, self.tahsilatlar, date.today())
+        self.t_borc.tag_configure("gec", foreground=KIRMIZI)
+        for oge in self.t_borc.get_children():
+            if str(self.t_borc.item(oge, "values")[0]) in geciken:
+                self.t_borc.item(oge, tags=(*self.t_borc.item(oge, "tags"), "gec"))
+        self.gecikme.config(text=self.gecikme_metni())
         ay = date.today().strftime("-%m-%Y")
 
         def topla(liste, alan):
@@ -750,14 +891,15 @@ class Program:
         ust.pack(fill="x", pady=(0, 6))
         self.secim, self.g_dugmeler = "Net kâr", {}
         for n, ad in enumerate(("Net kâr", "Gelir", "Gider", "Gelir / Gider", "İş sayısı",
-                                "Diş sayısı", "İş türüne göre kâr", "Doktorlara göre ciro",
-                                "Alınacaklar")):
+                                "İş türüne göre kâr", "Doktorlara göre ciro",
+                                "Alınacaklar", "Doktorlara göre kâr", "İş türüne göre sayı",
+                                "Alınan / Ödenen", "Yıllara göre net kâr")):
             b = ttk.Button(ust, text=T(ad), command=lambda a=ad: self.grafik_sec(a))
-            b.grid(row=n // 5, column=n % 5, sticky="ew", padx=3, pady=3)
-            ust.columnconfigure(n % 5, weight=1, uniform="g")
+            b.grid(row=n // 4, column=n % 4, sticky="ew", padx=3, pady=3)
+            ust.columnconfigure(n % 4, weight=1, uniform="g")
             self.g_dugmeler[ad] = b
         yil_kutu = ttk.Frame(ust)
-        yil_kutu.grid(row=1, column=4, sticky="e")
+        yil_kutu.grid(row=3, column=3, sticky="e")
         ttk.Label(yil_kutu, text=T("Yıl") + ":").pack(side="left", padx=4)
         self.g_yil = ttk.Combobox(yil_kutu, width=8, font="TkTextFont")
         self.g_yil.configure(postcommand=lambda: self.g_yil.configure(values=sorted(
@@ -783,18 +925,39 @@ class Program:
         yillik = [k for k in self.isler if k["tarih"].endswith(yil)]
         if ad == "Alınacaklar":  # tüm zamanlar
             top = {d: t - o for d, (t, o) in self.borclar().items() if t - o > 0.005}
-        elif ad in ("İş türüne göre kâr", "Doktorlara göre ciro"):
+        elif ad == "Yıllara göre net kâr":
+            top = {}
+            for liste, alan, isaret in ((self.isler, "satis", 1), (self.isler, "alis", -1),
+                                        (self.giderler, "miktar", -1)):
+                for k in liste:
+                    y = k["tarih"][-4:]
+                    top[y] = top.get(y, 0) + isaret * k[alan]
+            yillar = sorted(top)[-10:]
+            return yillar, [(ad, MAVI, [top[y] for y in yillar])], True
+        elif " göre " in ad:
+            alan = "tur" if ad.startswith("İş") else "doktor"
             top = {}
             for k in yillik:
-                anahtar = k["tur"] if ad.startswith("İş") else k["doktor"]
-                deger = k["satis"] - (k["alis"] if ad.startswith("İş") else 0)
-                top[anahtar] = top.get(anahtar, 0) + deger
+                if ad.endswith("sayı"):
+                    deger = 1
+                else:
+                    deger = k["satis"] - (k["alis"] if ad.endswith("kâr") else 0)
+                top[k[alan]] = top.get(k[alan], 0) + deger
         else:
             top = None
         if top is not None:
             sirali = sorted(top.items(), key=lambda x: -x[1])[:10]
-            return [a[:16] for a, _ in sirali], [(ad, MAVI, [v for _, v in sirali])], True
-        gelir, gider, adet, dis = ([0] * 12 for _ in range(4))
+            return ([a[:16] for a, _ in sirali], [(ad, MAVI, [v for _, v in sirali])],
+                    not ad.endswith("sayı"))
+        aylar = [T(a)[:3] for a in AYLAR]
+        if ad == "Alınan / Ödenen":  # gerçekten el değiştiren para
+            alinan, odenen = [0] * 12, [0] * 12
+            for liste, hedef in ((self.tahsilatlar, alinan), (self.odemeler, odenen)):
+                for k in liste:
+                    if k["tarih"].endswith(yil):
+                        hedef[int(k["tarih"][3:5]) - 1] += k["miktar"]
+            return aylar, [("Alınan", "#2e7d32", alinan), ("Ödenen", KIRMIZI, odenen)], True
+        gelir, gider, adet = ([0] * 12 for _ in range(3))
         for liste, alan, hedef in ((self.isler, "satis", gelir), (self.isler, "alis", gider),
                                    (self.giderler, "miktar", gider)):
             for k in liste:
@@ -803,19 +966,17 @@ class Program:
         for k in yillik:
             ay = int(k["tarih"][3:5]) - 1
             adet[ay] += 1
-            dis[ay] += k.get("adet", 1)
         seriler = {
             "Net kâr": [("Net kâr", MAVI, [a - b for a, b in zip(gelir, gider)])],
             "Gelir": [("Gelir", "#2e7d32", gelir)],
             "Gider": [("Gider", KIRMIZI, gider)],
             "Gelir / Gider": [("Gelir", "#2e7d32", gelir), ("Gider", KIRMIZI, gider)],
-            "İş sayısı": [("İş sayısı", MAVI, adet)],
-            "Diş sayısı": [("Diş sayısı", MAVI, dis)]}[ad]
-        return [T(a)[:3] for a in AYLAR], seriler, ad not in ("İş sayısı", "Diş sayısı")
+            "İş sayısı": [("İş sayısı", MAVI, adet)]}[ad]
+        return aylar, seriler, ad != "İş sayısı"
 
     def toplam_etiketi(self, ad, cok_seri):
         # Alınacaklar tüm zamanları kapsar, o yüzden "yıllık" denmez.
-        metin = T("Toplam" if self.secim == "Alınacaklar" else "Yıllık toplam")
+        metin = T("Toplam" if self.secim in TUM_ZAMAN else "Yıllık toplam")
         return f"{T(ad)} - {metin}" if cok_seri else metin
 
     def ciz_grafik(self):
@@ -832,7 +993,7 @@ class Program:
             return f"{v:.0f} {para()}" if parali else f"{v:.0f}"
 
         baslik = T(self.secim)
-        if self.secim != "Alınacaklar":
+        if self.secim not in TUM_ZAMAN:
             baslik += f" {self.g_yil.get()}"
         c.create_text(12, 16, anchor="w", fill=KOYU, font=("", 15, "bold"), text=baslik)
         x = g - 12
@@ -888,7 +1049,7 @@ class Program:
     def grafik_pdf(self):
         etiketler, seriler, parali = self.grafik_verisi()
         baslik = T(self.secim)
-        if self.secim != "Alınacaklar":
+        if self.secim not in TUM_ZAMAN:
             baslik += " " + self.g_yil.get()
         seriler = [(self.toplam_etiketi(a, len(seriler) > 1), renk, degerler)
                    for a, renk, degerler in seriler]
@@ -906,8 +1067,8 @@ class Program:
         sutunlar = [T("Tarih")] + ([T("Doktor")] if hepsi else []) + [
             T("İş türü"), T("Diş sayısı"), f"{T('Toplam')} ({para()})"]
         satirlar = [[k["tarih"]] + ([k["doktor"]] if hepsi else []) + [
-            k["tur"], k.get("adet", 1), f"{k['satis']:.2f}"] for k in isler]
-        alt = [f"{T('Diş sayısı')}: {sum(k.get('adet', 1) for k in isler)}",
+            k["tur"], k.get("adet", 1) or "-", f"{k['satis']:.2f}"] for k in isler]
+        alt = [f"{T('İş sayısı')}: {len(isler)}",
                f"{T('Toplam')}: {sum(k['satis'] for k in isler):.2f} {para()}"]
         if not hepsi:
             toplam, odenen = self.borclar().get(doktor, (0, 0))
@@ -1014,9 +1175,12 @@ class Program:
         def profili_kaydet():
             # Para birimi değişmeden önce her kayda kendi para birimi yazılır.
             for dosya, liste in (("isler.json", self.isler), ("harcamalar.json", self.giderler),
-                                 ("tahsilat.json", self.tahsilatlar)):
+                                 ("tahsilat.json", self.tahsilatlar),
+                                 ("odemeler.json", self.odemeler),
+                                 ("sabit.json", self.sabitler)):
                 kaydet(dosya, liste)
-            kaydet("profil.json", {a: w.get().strip() for a, w in kutular.items()})
+            kaydet("profil.json", {**{a: w.get().strip() for a, w in kutular.items()},
+                                   "yedek": PROFIL.get("yedek", "")})
             self.pencere.after(10, yeniden_kur)
 
         ttk.Button(s, text=T("Kaydet"), command=profili_kaydet).grid(
@@ -1029,12 +1193,35 @@ class Program:
         ttk.Button(s, text=T("Güvenlik sorusunu değiştir"), command=soru).grid(
             row=9, column=1, sticky="w")
 
+        ttk.Label(s, text=T("Otomatik yedek klasörü")).grid(row=10, column=0, sticky="w", padx=8, pady=12)
+        yol = ttk.Label(s, text=PROFIL.get("yedek") or T("Kapalı"), wraplength=500)
+        yol.grid(row=10, column=1, sticky="w")
+
+        def yedek_yeri(yer):
+            PROFIL["yedek"] = yer
+            kaydet("profil.json", dict(PROFIL))
+            yol.config(text=yer or T("Kapalı"))
+
+        def sec():
+            if yer := filedialog.askdirectory():
+                yedek_yeri(yer)
+
+        dugmeler = ttk.Frame(s)
+        dugmeler.grid(row=11, column=1, sticky="w")
+        ttk.Button(dugmeler, text=T("Klasör seç"), command=sec).pack(side="left")
+        ttk.Button(dugmeler, text=T("Otomatik yedeği kapat"),
+                   command=lambda: yedek_yeri("")).pack(side="left", padx=6)
+
     def yenile(self):
+        if sabit_uret(self.sabitler, self.giderler, date.today()):
+            kaydet("harcamalar.json", self.giderler)
+            kaydet("sabit.json", self.sabitler)
         for bolum in self.bolumler:
             bolum.yenile()
         self.rapor()
         self.dokum()
         self.borc_yenile()
+        self.odeme_yenile()
 
 
 def goster(pencere):
@@ -1108,7 +1295,9 @@ if __name__ == "__main__":
             acildi = ilk_kurulum(pencere)
         if acildi:
             goster(pencere)
-            Program(pencere)
+            program = Program(pencere)
+            if metin := program.gecikme_metni():
+                messagebox.showwarning("DentLedger", metin)
             otomatik_kilit(pencere)
     except (OSError, ValueError):
         messagebox.showerror("DentLedger", T("İşlem yapılamadı."))
