@@ -276,7 +276,9 @@ TEMALAR = {
                  USTYAZI="#ffffff", BASLIK="#90caf9", CIZGI="#35507a", UZERINE="#2c3d57",
                  KIRMIZI="#e05252", YESIL="#66bb6a"),
 }
-globals().update(TEMALAR["Açık"])
+
+(MAVI, KOYU, ACIK, BEYAZ, YAZI, USTYAZI, BASLIK,
+ CIZGI, UZERINE, KIRMIZI, YESIL) = TEMALAR["Açık"].values()
 
 
 def soluk(renk, zemin):
