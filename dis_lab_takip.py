@@ -7,7 +7,7 @@ import shutil
 import sys
 import time
 import tkinter as tk
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from tkinter import font as tkfont
 from tkinter import filedialog, messagebox, ttk
 
@@ -175,6 +175,15 @@ SOZLUK = {
     "Otomatik yedeği kapat": ("Turn off auto backup", "Исклучи автоматска копија", "Fik kopjen automatike"),
     "Kapalı": ("Off", "Исклучено", "Fikur"),
     "Otomatik yedek alınamadı.": ("Automatic backup failed.", "Автоматската копија не успеа.", "Kopja automatike dështoi."),
+    "Karşılaştır": ("Compare", "Спореди", "Krahaso"),
+    "Tema": ("Theme", "Тема", "Tema"),
+    "Açık": ("Light", "Светла", "E çelët"),
+    "Koyu": ("Dark", "Темна", "E errët"),
+    "geçen aya göre": ("vs last month", "од мин. месец", "nga muaji i kaluar"),
+    "KISAYOL": (
+        "Shortcuts\nCtrl+S  Save\nCtrl+F  Search jobs\nCtrl+N  New entry\nEnter  Add (in form)\nEsc  Clear form\nDelete  Delete selected row\nCtrl+1…9  Switch tab",
+        "Кратенки\nCtrl+S  Зачувај\nCtrl+F  Барај работи\nCtrl+N  Нов запис\nEnter  Додај (во формата)\nEsc  Исчисти форма\nDelete  Избриши избран ред\nCtrl+1…9  Смени јазиче",
+        "Shkurtesat\nCtrl+S  Ruaj\nCtrl+F  Kërko punë\nCtrl+N  Regjistrim i ri\nEnter  Shto (në formular)\nEsc  Pastro formularin\nDelete  Fshi rreshtin\nCtrl+1…9  Ndrro skedën"),
     "Yıllık toplam": ("Yearly total", "Годишно вкупно", "Totali vjetor"),
     "Grafik / Analiz": ("Charts / Analysis", "Графикони / Анализа", "Grafikët / Analiza"),
     "Kaydet": ("Save", "Зачувај", "Ruaj"),
@@ -182,6 +191,7 @@ SOZLUK = {
 
 
 TURKCE = {
+    "KISAYOL": "Kısayollar\nCtrl+S  Kaydet\nCtrl+F  İşlerde ara\nCtrl+N  Yeni kayıt\nEnter  Ekle (formda)\nEsc  Formu temizle\nDelete  Seçili satırı sil\nCtrl+1…9  Sekme değiştir",
     "SABIT_BILGI": "Girdiğiniz tarihten başlayarak her ay Diğer giderlere kendiliğinden eklenir.",
     "YEDEK_BILGI": "Yedekle, bilgisayar bozulursa diye tüm kayıtlarınızın bir kopyasını alır.\n\n1. USB belleği takın.\n2. Tamam'a basıp USB belleği seçin.\n3. İçinde dentledger-yedek-tarih adlı bir klasör oluşur.\n\nYedek, şu anki şifrenizle açılır. Düzenli yapın, örneğin her hafta.",
     "GERI_BILGI": "Geri yükle, daha önce aldığınız yedekteki kayıtları geri getirir.\n\n1. USB belleği takın.\n2. Tamam'a basıp dentledger-yedek-tarih klasörünü seçin.\n3. Onaylayın ve yedeği aldığınız zamanki şifreyi girin.\n\nDikkat: şu anki kayıtların yerine yedektekiler gelir.",
@@ -258,25 +268,59 @@ def eski_isi_cevir(k):
             "satis": k["adet"] * k["fiyat"], "tarih": k["gelis"]}
 
 
-MAVI, KOYU, ACIK, BEYAZ, YAZI = "#1565c0", "#0d47a1", "#e3f2fd", "#ffffff", "#10243e"
+TEMALAR = {
+    "Açık": dict(MAVI="#1565c0", KOYU="#0d47a1", ACIK="#e3f2fd", BEYAZ="#ffffff", YAZI="#10243e",
+                 USTYAZI="#ffffff", BASLIK="#0d47a1", CIZGI="#90caf9", UZERINE="#bbdefb",
+                 KIRMIZI="#c62828", YESIL="#2e7d32"),
+    "Koyu": dict(MAVI="#1e6fd0", KOYU="#0b2a52", ACIK="#1f2b3d", BEYAZ="#121a26", YAZI="#e6edf5",
+                 USTYAZI="#ffffff", BASLIK="#90caf9", CIZGI="#35507a", UZERINE="#2c3d57",
+                 KIRMIZI="#e05252", YESIL="#66bb6a"),
+}
+globals().update(TEMALAR["Açık"])
+
+
+def soluk(renk, zemin):
+    """Rengi zemine doğru soldurur (önceki yılın sütunları)."""
+    return "#" + "".join(f"{round(int(renk[i:i + 2], 16) * .45 + int(zemin[i:i + 2], 16) * .55):02x}"
+                         for i in (1, 3, 5))
+
+
+def degisim(bu, once):
+    if not once:
+        return "—", 0
+    yuzde = (bu - once) / abs(once) * 100
+    return f"{'▲' if yuzde > 0 else '▼' if yuzde < 0 else '='} {abs(yuzde):.0f}%", yuzde
+
+
+def gecen_donem(bugun):
+    """Geçen ayın başı ve bugüne denk gelen günü (ay sonunda ayın tamamı)."""
+    bas = bugun.replace(day=1)
+    son_gun = (bugun + timedelta(1)).day == 1
+    bit = bas - timedelta(1) if son_gun else ay_ekle(bugun, -1)
+    return bit.replace(day=1), bit
 
 
 def tema_uygula(pencere):
+    globals().update(TEMALAR.get(PROFIL.get("tema"), TEMALAR["Açık"]))
+    for ad, renk in (("background", BEYAZ), ("foreground", YAZI),
+                     ("selectBackground", MAVI), ("selectForeground", USTYAZI)):
+        pencere.option_add(f"*TCombobox*Listbox.{ad}", renk)
     for ad in ("TkDefaultFont", "TkTextFont", "TkHeadingFont"):
         tkfont.nametofont(ad).configure(size=13)
     pencere.configure(background=BEYAZ)
     st = ttk.Style(pencere)
     st.theme_use("clam")
-    st.configure(".", background=BEYAZ, foreground=YAZI, bordercolor="#90caf9",
+    st.configure(".", background=BEYAZ, foreground=YAZI, bordercolor=CIZGI,
                  lightcolor=BEYAZ, darkcolor=BEYAZ, focuscolor=MAVI)
     st.configure("TNotebook", borderwidth=0)
-    st.configure("TNotebook.Tab", padding=(12, 9), background=ACIK, foreground=KOYU)
+    st.configure("TNotebook.Tab", padding=(12, 9), background=ACIK, foreground=BASLIK)
     st.map("TNotebook.Tab", background=[("selected", MAVI)], foreground=[("selected", BEYAZ)])
-    st.configure("TButton", padding=(18, 8), background=MAVI, foreground=BEYAZ)
+    st.configure("TButton", padding=(18, 8), background=MAVI, foreground=USTYAZI)
     st.map("TButton", background=[("active", KOYU)])
     for tur in ("TEntry", "TCombobox"):
-        st.configure(tur, padding=6, fieldbackground=BEYAZ)
+        st.configure(tur, padding=6, fieldbackground=BEYAZ, insertcolor=YAZI)
         st.map(tur, bordercolor=[("focus", MAVI)])
+    st.map("TCheckbutton", background=[("active", BEYAZ)])
     genis_ok(pencere, st)
     # Salt okunur kutular da diğer alanlar gibi beyaz görünsün.
     st.map("TCombobox", fieldbackground=[("readonly", BEYAZ)],
@@ -284,7 +328,7 @@ def tema_uygula(pencere):
     satir = tkfont.nametofont("TkDefaultFont").metrics("linespace") + 12
     st.configure("Treeview", rowheight=satir, fieldbackground=BEYAZ)
     st.map("Treeview", background=[("selected", MAVI)], foreground=[("selected", BEYAZ)])
-    st.configure("Treeview.Heading", background=KOYU, foreground=BEYAZ, padding=8)
+    st.configure("Treeview.Heading", background=KOYU, foreground=USTYAZI, padding=8)
     st.map("Treeview.Heading", background=[("active", MAVI)])
     st.layout("Gizli.TNotebook.Tab", [])
     st.configure("Gizli.TNotebook", borderwidth=0)
@@ -292,10 +336,10 @@ def tema_uygula(pencere):
                            ("Menu", KOYU, MAVI)):
         st.configure(ad + ".TButton", background=renk)
         st.map(ad + ".TButton", background=[("active", koyu)])
-    st.configure("Pasif.TButton", background=ACIK, foreground=KOYU)
-    st.map("Pasif.TButton", background=[("active", "#bbdefb")])
+    st.configure("Pasif.TButton", background=ACIK, foreground=BASLIK)
+    st.map("Pasif.TButton", background=[("active", UZERINE)])
     st.configure("Menu.TButton", anchor="w", padding=(18, 12), bordercolor=KOYU)
-    st.configure("Secili.Menu.TButton", background=BEYAZ, foreground=KOYU)
+    st.configure("Secili.Menu.TButton", background=BEYAZ, foreground=BASLIK)
     st.map("Secili.Menu.TButton", background=[("active", BEYAZ)])
 
 
@@ -304,17 +348,18 @@ OK_RESMI = []
 
 def genis_ok(pencere, st):
     # 44 piksellik tıklama alanının ortasında ince bir ok.
-    if "Genis.downarrow" not in st.element_names():
+    ok = f"Genis{YAZI[1:]}.downarrow"
+    if ok not in st.element_names():
         resim = tk.PhotoImage(master=pencere, width=44, height=30)
-        resim.put("#90caf9", to=(0, 0, 1, 30))  # ayırıcı çizgi, çerçeve renginde
+        resim.put(CIZGI, to=(0, 0, 1, 30))  # ayırıcı çizgi, çerçeve renginde
         for i in range(6):
             for x in (17 + i, 27 - i):
                 resim.put(YAZI, to=(x, 12 + i, x + 1, 14 + i))
         OK_RESMI.append(resim)  # silinmesin diye saklanır
-        st.element_create("Genis.downarrow", "image", resim, sticky="")
+        st.element_create(ok, "image", resim, sticky="")
     # Combobox.field sağ kenarı çizmediği için Entry.field kullanılır.
     st.layout("TCombobox", [("Entry.field", {"sticky": "nswe", "children": [
-        ("Genis.downarrow", {"side": "right", "sticky": "ns"}),
+        (ok, {"side": "right", "sticky": "ns"}),
         ("Combobox.padding", {"expand": "1", "sticky": "nswe", "children": [
             ("Combobox.textarea", {"sticky": "nswe"})]})]})])
 
@@ -426,7 +471,7 @@ class Bolum:
         self.program, self.dosya, self.liste = program, dosya, liste
         self.satir, self.oku, self.doldur = satir, oku, doldur
         self.duzenlenen, self.suzgec = None, lambda k: True
-        s = program.sayfa(baslik)
+        s = self.sayfa = program.sayfa(baslik)
         form = ttk.Frame(s)
         form.pack(fill="x")
         self.f = {}
@@ -450,6 +495,9 @@ class Bolum:
         self.ust.pack(fill="x")
         self.t = program.tablo(s, sutunlar)
         self.t.bind("<Double-1>", self.duzenle)
+        self.t.bind("<Delete>", lambda e: self.sil())
+        for w in self.f.values():
+            w.bind("<Return>", lambda e: self.ekle())
 
     def ekle(self):
         try:
@@ -540,9 +588,11 @@ class Program:
         self.odemeler = yukle("odemeler.json")
         self.sabitler = yukle("sabit.json")
         pencere.protocol("WM_DELETE_WINDOW", self.kapat)
+        pencere.bind("<Control-KeyPress>", self.kisayol)
+        pencere.bind("<Escape>", self.vazgec)
         pencere.title("DentLedger")
         tema_uygula(pencere)
-        tk.Label(pencere, text=PROFIL.get("lab") or "DentLedger", bg=MAVI, fg=BEYAZ,
+        tk.Label(pencere, text=PROFIL.get("lab") or "DentLedger", bg=MAVI, fg=USTYAZI,
                  font=("", 20, "bold"), anchor="w", padx=18, pady=12).pack(fill="x")
         yan = tk.Frame(pencere, bg=KOYU)
         yan.pack(side="left", fill="y")
@@ -604,7 +654,7 @@ class Program:
             diger_oku("isim", "miktar"),
             lambda k: {"Açıklama": k["isim"], "Miktar": k["miktar"], "Tarih": k["tarih"]})
         self.bolumler.append(odeme)
-        self.odeme_ozeti = ttk.Label(odeme.ust, font=("", 16, "bold"), foreground=KOYU)
+        self.odeme_ozeti = ttk.Label(odeme.ust, font=("", 16, "bold"), foreground=BASLIK)
         self.odeme_ozeti.pack(anchor="w", padx=4, pady=(8, 0))
         self.t_gider = self.tablo(odeme.ust, [T("Tarih"), T("Doktor"), T("İş türü"),
                                               f"{T('Geliş')} ({para()})"])
@@ -630,7 +680,7 @@ class Program:
         self.yil.pack(side="left")
         ttk.Button(ust, text=T("Göster"), command=self.rapor).pack(side="left", padx=4)
         ttk.Button(ust, text=T("PDF kaydet"), command=self.rapor_pdf).pack(side="left", padx=4)
-        self.toplam = ttk.Label(s, font=("", 16, "bold"), foreground=KOYU)
+        self.toplam = ttk.Label(s, font=("", 16, "bold"), foreground=BASLIK)
         self.toplam.pack(side="bottom", anchor="w", padx=4, pady=6)
         self.t_rapor = self.tablo(s, [T(x) for x in (
             "Ay", "Satış", "İş maliyeti", "Diğer gider", "Net kâr")])
@@ -691,6 +741,9 @@ class Program:
                  if ad == "İş türü" else ttk.Entry(b.ust, width=14, font="TkTextFont"))
             w.grid(row=1, column=n, padx=4, pady=4)
             kutular.append(w)
+        b.ara_kutusu = kutular[0]
+        for w in kutular:
+            w.bind("<Return>", lambda e: uygula())
 
         def uygula():
             doktor, tur, bas, bit = (w.get().strip() for w in kutular)
@@ -843,19 +896,50 @@ class Program:
             f"{T(ad)}: {x:.2f} {para()}" for ad, x in
             (("Toplam borç", borc), ("Ödenen", odenen), ("Kalan", borc - odenen))))
 
+    def kisayol(self, olay):
+        # Kiril klavyede de çalışsın diye tuş koduna da bakılır (Windows).
+        tus = olay.keysym.lower()
+        kod = chr(olay.keycode).lower() if 65 <= olay.keycode <= 90 else ""
+        bolum = next((b for b in self.bolumler if b.sayfa.winfo_ismapped()), None)
+        sekmeler = self.sekmeler.tabs()
+        if "s" in (tus, kod):
+            if bolum:
+                bolum.ekle()
+            elif self.profil_sayfa.winfo_ismapped():
+                self.profili_kaydet()
+        elif "f" in (tus, kod):
+            self.sekmeler.select(sekmeler[0])
+            self.bolumler[0].ara_kutusu.focus_set()
+        elif "n" in (tus, kod):
+            bolum = bolum or self.bolumler[0]
+            self.sekmeler.select(bolum.sayfa)
+            bolum.temizle(True)
+            next(iter(bolum.f.values())).focus_set()
+        elif tus.isdigit() and 0 < int(tus) <= len(sekmeler):
+            self.sekmeler.select(sekmeler[int(tus) - 1])
+
+    def vazgec(self, olay):
+        for b in self.bolumler:
+            if b.sayfa.winfo_ismapped():
+                b.temizle(True)
+
     def kart_kur(self, ana):
         kutu = ttk.Frame(ana)
         kutu.pack(fill="x", padx=8, pady=(10, 0))
-        self.kartlar = []
+        self.kartlar, self.farklar = [], []
         for n, ad in enumerate(("Bu ay gelir", "Bu ay gider", "Bu ay net kâr",
                                 "Bu ay iş sayısı", "Bu ay diş sayısı", "Alınacaklar")):
             k = tk.Frame(kutu, bg=ACIK, padx=12, pady=8)
             k.grid(row=0, column=n, sticky="nsew", padx=4)
             kutu.columnconfigure(n, weight=1, uniform="kart")
             tk.Label(k, text=T(ad), bg=ACIK, fg=YAZI, font=("", 10)).pack(anchor="w")
-            deger = tk.Label(k, bg=ACIK, fg=KOYU, font=("", 18, "bold"))
+            deger = tk.Label(k, bg=ACIK, fg=BASLIK, font=("", 18, "bold"))
             deger.pack(anchor="w")
             self.kartlar.append(deger)
+            if ad != "Alınacaklar":
+                fark = tk.Label(k, bg=ACIK, fg=YAZI, font=("", 10))
+                fark.pack(anchor="w")
+                self.farklar.append(fark)
 
     def borc_yenile(self):
         borclar = self.borclar()
@@ -885,6 +969,24 @@ class Program:
                 is_sayisi, dis, f"{kalan:.2f} {para()}")):
             etiket.config(text=metin)
 
+        def donem(bas, bit):
+            def sec(liste):
+                return [k for k in liste if bas <= datetime.strptime(k["tarih"], BICIM).date() <= bit]
+            isler = sec(self.isler)
+            satis = sum(k["satis"] for k in isler)
+            masraf = sum(k["alis"] for k in isler) + sum(k["miktar"] for k in sec(self.giderler))
+            return (satis, masraf, satis - masraf, len(isler),
+                    sum(k.get("adet", 1) for k in isler))
+
+        bugun = date.today()
+        # Sıra: gelir, gider, kâr, iş, diş. Giderde artış kötüdür.
+        for n, (etiket, bu, once) in enumerate(zip(
+                self.farklar, donem(bugun.replace(day=1), bugun), donem(*gecen_donem(bugun)))):
+            metin, yon = degisim(bu, once)
+            iyi = -yon if n == 1 else yon
+            etiket.config(text=f"{metin} {T('geçen aya göre')}",
+                          fg=YESIL if iyi > 0 else KIRMIZI if iyi < 0 else YAZI)
+
     def grafik_sekmesi(self):
         s = self.sayfa("Grafik / Analiz")
         ust = ttk.Frame(s)
@@ -898,6 +1000,10 @@ class Program:
             b.grid(row=n // 4, column=n % 4, sticky="ew", padx=3, pady=3)
             ust.columnconfigure(n % 4, weight=1, uniform="g")
             self.g_dugmeler[ad] = b
+        self.karsilastir = tk.BooleanVar(master=self.pencere)
+        self.kutu_karsilastir = ttk.Checkbutton(
+            ust, text=T("Karşılaştır"), variable=self.karsilastir, command=self.ciz_grafik)
+        self.kutu_karsilastir.grid(row=3, column=2, sticky="e")
         yil_kutu = ttk.Frame(ust)
         yil_kutu.grid(row=3, column=3, sticky="e")
         ttk.Label(yil_kutu, text=T("Yıl") + ":").pack(side="left", padx=4)
@@ -919,9 +1025,30 @@ class Program:
         self.secim = ad
         self.ciz_grafik()
 
-    def grafik_verisi(self):
+    def grafik_serileri(self, zemin):
+        """Karşılaştır açıksa aylık grafiklere önceki yılı soluk olarak ekler."""
+        etiketler, seriler, parali = self.grafik_verisi()
+        yil = self.g_yil.get().strip()
+        aylik = etiketler == [T(a)[:3] for a in AYLAR]
+        gruplu = " göre " in self.secim and self.secim not in TUM_ZAMAN
+        if not (self.karsilastir.get() and yil.isdigit() and (aylik or gruplu)):
+            return etiketler, seriler, parali, False
+        bu = self.son_top if gruplu else None
+        onceki = self.grafik_verisi(str(int(yil) - 1))[1]
+        if gruplu:  # iki yılın adları birleştirilip aynı sıraya dizilir
+            eski = self.son_top
+            adlar = sorted({*bu, *eski}, key=lambda a: (-bu.get(a, 0), -eski.get(a, 0), a))[:10]
+            etiketler = [a[:16] for a in adlar]
+            seriler = [(self.secim, MAVI, [bu.get(a, 0) for a in adlar])]
+            onceki = [(None, None, [eski.get(a, 0) for a in adlar])]
+        ikili = []
+        for (ad, renk, degerler), (_, _, eski) in zip(seriler, onceki):
+            ikili += [(f"{T(ad)} {int(yil) - 1}", soluk(renk, zemin), eski), (ad, renk, degerler)]
+        return etiketler, ikili, parali, True
+
+    def grafik_verisi(self, yil=None):
         """(etiketler, [(ad, renk, değerler)], para mı) döndürür."""
-        ad, yil = self.secim, self.g_yil.get().strip()
+        ad, yil = self.secim, yil or self.g_yil.get().strip()
         yillik = [k for k in self.isler if k["tarih"].endswith(yil)]
         if ad == "Alınacaklar":  # tüm zamanlar
             top = {d: t - o for d, (t, o) in self.borclar().items() if t - o > 0.005}
@@ -946,6 +1073,7 @@ class Program:
         else:
             top = None
         if top is not None:
+            self.son_top = top
             sirali = sorted(top.items(), key=lambda x: -x[1])[:10]
             return ([a[:16] for a, _ in sirali], [(ad, MAVI, [v for _, v in sirali])],
                     not ad.endswith("sayı"))
@@ -982,12 +1110,14 @@ class Program:
     def ciz_grafik(self):
         for ad, b in self.g_dugmeler.items():
             b.configure(style="TButton" if ad == self.secim else "Pasif.TButton")
+        # Tüm zamanları kapsayan grafiklerde karşılaştıracak yıl yoktur.
+        self.kutu_karsilastir.state(["disabled" if self.secim in TUM_ZAMAN else "!disabled"])
         c = self.cizim
         c.delete("all")
         g, y = c.winfo_width(), c.winfo_height()
         if g < 100 or y < 150:
             return
-        etiketler, seriler, parali = self.grafik_verisi()
+        etiketler, seriler, parali, ikili = self.grafik_serileri(BEYAZ)
 
         def yazi(v):
             return f"{v:.0f} {para()}" if parali else f"{v:.0f}"
@@ -995,13 +1125,13 @@ class Program:
         baslik = T(self.secim)
         if self.secim not in TUM_ZAMAN:
             baslik += f" {self.g_yil.get()}"
-        c.create_text(12, 16, anchor="w", fill=KOYU, font=("", 15, "bold"), text=baslik)
+        c.create_text(12, 16, anchor="w", fill=BASLIK, font=("", 15, "bold"), text=baslik)
         x = g - 12
         for ad, renk, degerler in reversed(seriler):
-            c.create_text(x, 16, anchor="e", fill=renk, font=("", 13, "bold"),
+            oge = c.create_text(x, 42 if ikili else 16, anchor="e", fill=renk, font=("", 13, "bold"),
                           text=f"{self.toplam_etiketi(ad, len(seriler) > 1)}: "
                                f"{yazi(sum(degerler))}")
-            x -= 340
+            x = c.bbox(oge)[0] - 20
         tum = [v for _, _, degerler in seriler for v in degerler]
         if not tum:
             c.create_text(g / 2, y / 2, text=T("Kayıt yok"), fill=YAZI)
@@ -1015,13 +1145,14 @@ class Program:
                 sol = i * adim + (adim - genislik * len(seriler)) / 2 + n * genislik
                 tepe = sifir - v * olcek
                 c.create_rectangle(sol, min(tepe, sifir), sol + genislik, max(tepe, sifir),
-                                   width=0, fill=renk if v >= 0 else KIRMIZI)
-                if v or len(seriler) == 1:
+                                   width=0, fill=renk if v >= 0 else (
+                                       soluk(KIRMIZI, BEYAZ) if ikili and n % 2 == 0 else KIRMIZI))
+                if (n % 2 and v) if ikili else (v or len(seriler) == 1):
                     c.create_text(sol + genislik / 2, min(tepe, sifir) - 12, text=yazi(v),
                                   fill=YAZI, font=("", 10))
         for i, etiket in enumerate(etiketler):
             c.create_text(i * adim + adim / 2, y - 18, text=etiket, fill=YAZI)
-        c.create_line(0, sifir, g, sifir, fill=KOYU)
+        c.create_line(0, sifir, g, sifir, fill=BASLIK)
 
     def pdf_kaydet(self, ad, uret):
         yol = filedialog.asksaveasfilename(defaultextension=".pdf", initialfile=ad + ".pdf",
@@ -1047,7 +1178,7 @@ class Program:
             yol, baslik, ust, sutunlar, satirlar, [self.toplam.cget("text")]))
 
     def grafik_pdf(self):
-        etiketler, seriler, parali = self.grafik_verisi()
+        etiketler, seriler, parali, _ = self.grafik_serileri("#ffffff")
         baslik = T(self.secim)
         if self.secim not in TUM_ZAMAN:
             baslik += " " + self.g_yil.get()
@@ -1158,6 +1289,15 @@ class Program:
             w.grid(row=n, column=1, sticky="ew", pady=6)
             kutular[anahtar] = w
 
+        temalar = list(TEMALAR)
+        ttk.Label(s, text=T("Tema")).grid(row=8, column=0, sticky="w", padx=8, pady=6)
+        tema = ttk.Combobox(s, width=32, state="readonly", font="TkTextFont",
+                            values=[T(a) for a in temalar])
+        tema.current(temalar.index(PROFIL.get("tema", "Açık")))
+        tema.grid(row=8, column=1, sticky="ew", pady=6)
+        ttk.Label(s, text=T("KISAYOL"), font=("", 10), justify="left").grid(
+            row=0, column=2, rowspan=9, sticky="nw", padx=30, pady=6)
+
         def yeniden_kur():
             for w in self.pencere.winfo_children():
                 w.destroy()
@@ -1180,22 +1320,25 @@ class Program:
                                  ("sabit.json", self.sabitler)):
                 kaydet(dosya, liste)
             kaydet("profil.json", {**{a: w.get().strip() for a, w in kutular.items()},
-                                   "yedek": PROFIL.get("yedek", "")})
+                                   "yedek": PROFIL.get("yedek", ""),
+                                   "tema": temalar[tema.current()]})
             self.pencere.after(10, yeniden_kur)
 
         ttk.Button(s, text=T("Kaydet"), command=profili_kaydet).grid(
-            row=8, column=1, sticky="w", pady=12)
+            row=9, column=1, sticky="w", pady=8)
+
+        self.profil_sayfa, self.profili_kaydet = s, profili_kaydet
 
         def soru():
             if kasa.soru_degistir(self.pencere, T):
                 messagebox.showinfo("DentLedger", T("Güvenlik sorusu değiştirildi."))
 
         ttk.Button(s, text=T("Güvenlik sorusunu değiştir"), command=soru).grid(
-            row=9, column=1, sticky="w")
+            row=10, column=1, sticky="w")
 
-        ttk.Label(s, text=T("Otomatik yedek klasörü")).grid(row=10, column=0, sticky="w", padx=8, pady=12)
+        ttk.Label(s, text=T("Otomatik yedek klasörü")).grid(row=11, column=0, sticky="w", padx=8, pady=8)
         yol = ttk.Label(s, text=PROFIL.get("yedek") or T("Kapalı"), wraplength=500)
-        yol.grid(row=10, column=1, sticky="w")
+        yol.grid(row=11, column=1, sticky="w")
 
         def yedek_yeri(yer):
             PROFIL["yedek"] = yer
@@ -1207,7 +1350,7 @@ class Program:
                 yedek_yeri(yer)
 
         dugmeler = ttk.Frame(s)
-        dugmeler.grid(row=11, column=1, sticky="w")
+        dugmeler.grid(row=12, column=1, sticky="w")
         ttk.Button(dugmeler, text=T("Klasör seç"), command=sec).pack(side="left")
         ttk.Button(dugmeler, text=T("Otomatik yedeği kapat"),
                    command=lambda: yedek_yeri("")).pack(side="left", padx=6)

@@ -75,9 +75,13 @@ def _ortala(w):
     w.geometry(f"+{max(x, 0)}+{max(y, 0)}")
 
 
+def _zemin(pencere):
+    return ttk.Style(pencere).lookup(".", "background") or "#ffffff"
+
+
 def _form(pencere, baslik, alanlar, dugmeler, uyari=""):
     """alanlar: (etiket, gizli_mi). dugmeler: (metin, işlev); işlev True dönerse kapanır."""
-    w = tk.Toplevel(pencere, bg="#ffffff", padx=28, pady=22)
+    w = tk.Toplevel(pencere, bg=_zemin(pencere), padx=28, pady=22)
     w.title("DentLedger")
     w.resizable(False, False)
     sonuc = []
@@ -124,7 +128,7 @@ def _gecerli(w, T, sifre, tekrar):
 
 def dil_sec(pencere, diller):
     """İlk açılışta dil sorar; pencere kapatılırsa boş döner."""
-    w = tk.Toplevel(pencere, bg="#ffffff", padx=36, pady=24)
+    w = tk.Toplevel(pencere, bg=_zemin(pencere), padx=36, pady=24)
     w.title("DentLedger")
     w.resizable(False, False)
     sonuc = [""]

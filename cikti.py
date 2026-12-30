@@ -57,7 +57,7 @@ def grafik(yol, baslik, etiketler, seriler, yazi):
 
     for ad, kod, degerler in seriler:
         pdf.set_text_color(*renk(kod))
-        pdf.cell(80, 6, f"{ad}: {yazi(sum(degerler))}")
+        pdf.cell(min(80, pdf.epw / len(seriler)), 6, f"{ad}: {yazi(sum(degerler))}")
     pdf.set_text_color(16, 36, 62)
     tum = [v for _, _, degerler in seriler for v in degerler]
     ust, alt = max([0, *tum]), min([0, *tum])

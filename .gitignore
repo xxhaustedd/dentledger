@@ -9,3 +9,5 @@ build/
 dist_setup/
 installer/
 *.pdf
+.venv/
+.idea/
