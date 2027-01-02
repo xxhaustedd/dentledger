@@ -66,6 +66,11 @@ def _ac_anahtarla(anahtar):
     global _fernet, _veri
     _fernet = Fernet(anahtar)
     _veri = json.loads(_fernet.decrypt(_kasa["veri"].encode()))
+    profil = _veri.get("profil.json", {})
+    if isinstance(profil, dict) and profil.get("dil") in (
+            "Türkçe", "English", "Македонски", "Shqip"):
+        _kasa["dil"] = profil["dil"]
+        _diske()
 
 
 def _ortala(w):

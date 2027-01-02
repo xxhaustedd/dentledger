@@ -31,6 +31,11 @@ def tablo(yol, baslik, ust, sutunlar, satirlar, alt):
     def satir(degerler, kalin=False):
         pdf.set_font("yazi", "B" if kalin else "", 10)
         for n, deger in enumerate(degerler):
+            boy = 10
+            pdf.set_font_size(boy)
+            while boy > 5 and pdf.get_string_width(str(deger)) > en - 2:  # sığmayan yazı küçülür
+                boy -= .5
+                pdf.set_font_size(boy)
             pdf.cell(en, 7, str(deger), border="B", align="L" if n == 0 else "R")
         pdf.ln()
 
