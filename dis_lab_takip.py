@@ -13,6 +13,8 @@ from tkinter import font as tkfont
 from tkinter import filedialog, messagebox, ttk
 
 import cikti
+from tkinter import simpledialog
+import exocad
 import kasa
 
 KLASOR = os.path.dirname(sys.executable if getattr(sys, "frozen", False)
@@ -205,7 +207,7 @@ SOZLUK = {
 TURKCE = {
     "KISAYOL": "Kısayollar\nCtrl+S  Kaydet\nCtrl+F  İşlerde ara\nCtrl+N  Yeni kayıt\nEnter  Ekle (formda)\nEsc  Formu temizle\nDelete  Seçili satırı sil\nCtrl+1…9  Sekme değiştir",
     "SABIT_BILGI": "Girdiğiniz tarihten başlayarak her ay Diğer giderlere kendiliğinden eklenir.",
-    "YEDEK_BILGI": "Yedekle, bilgisayar bozulursa diye tüm kayıtlarınızın bir kopyasını alır.\n\n1. USB belleği takın.\n2. Tamam'a basıp USB belleği seçin.\n3. İçinde dentledger-yedek-tarih adlı bir klasör oluşur.\n\nYedek, şu anki şifrenizle açılır. Düzenli yapın, örneğin her hafta.",
+    "YEDEK_BILGI": "Yedekle, bilgisayar bozulursa diye tüm kayıtlarınızın bir kopyasını alır.\n\n1. USB belleği takın.\n2. Tamam'a basıp USB belleği seçin.\n3. İçinde dentledger-yedek-tarih adlı bir klasör oluşur.\n\nYedek, şu anki şifrenizle açılır. Düzenli yapın, örneğin iki haftada bir.",
     "GERI_BILGI": "Geri yükle, daha önce aldığınız yedekteki kayıtları geri getirir.\n\n1. USB belleği takın.\n2. Tamam'a basıp dentledger-yedek-tarih klasörünü seçin.\n3. Onaylayın ve yedeği aldığınız zamanki şifreyi girin.\n\nDikkat: şu anki kayıtların yerine yedektekiler gelir.",
 }
 
@@ -219,6 +221,25 @@ def T(metin):
 
 SOZLUK.update({k: tuple(v.split("|")) for k, v in {
     "Geri al": "Undo|Врати|Zhbëj",
+    "Klasördeki eski projeler de listelensin mi?": "Also list the existing projects in the folder?|Да се прикажат и постоечките проекти?|Të listohen edhe projektet ekzistuese?",
+    "Stok": "Stock|Залиха|Stoku",
+    "Hangi tarihten sonraki projeler gelsin? (GG-AA-YYYY)": "Import projects from which date? (DD-MM-YYYY)|Од кој датум да се земаат проектите? (ДД-ММ-ГГГГ)|Nga cila datë të merren projektet? (DD-MM-VVVV)",
+    "Bu kayıt Stok sekmesinden gelir; oradan değiştirin.": "This record comes from the Stock tab; change it there.|Овој запис доаѓа од Залиха; изменете го таму.|Ky rekord vjen nga Stoku; ndryshojeni atje.",
+    "okunan proje": "projects read|прочитани проекти|projekte të lexuara",
+    "daha önce eklenen veya atlanan": "already added or skipped|веќе додадени или прескокнати|të shtuara ose të anashkaluara",
+    "Son yedek:": "Last backup:|Последна копија:|Kopja e fundit:",
+    "Malzeme": "Material|Материјал|Materiali",
+    "Alınan": "Received|Примено|Marrë",
+    "Kullanılan": "Used|Потрошено|Përdorur",
+    "Tutar": "Amount|Износ|Shuma",
+    "Zircon blok": "Zircon block|Циркон блок|Bllok zirkoni",
+    "Onay bekleyenler": "Awaiting approval|Чекаат потврда|Në pritje",
+    "Klasör seç": "Choose folder|Избери папка|Zgjidh dosjen",
+    "Otomatik ara": "Search automatically|Пребарај автоматски|Kërko automatikisht",
+    "Bağlantıyı kaldır": "Disconnect|Прекини врска|Shkëput",
+    "Forma aktar": "Move to form|Префрли во формулар|Kalo në formular",
+    "Listeden çıkar": "Remove from list|Отстрани од листа|Hiq nga lista",
+    "CAD-Data bulunamadı. Klasörü kendiniz seçin.": "CAD-Data not found. Choose the folder yourself.|CAD-Data не е пронајдена. Изберете ја папката.|CAD-Data nuk u gjet. Zgjidheni vetë.",
     "Yeni kategori": "New category|Нова категорија|Kategori e re",
     "Bu ad zaten var.": "This name already exists.|Ова име веќе постои.|Ky emër ekziston.",
     "Bu kategori kayıtlarda kullanılıyor, silinemez.": "This category is used in records and cannot be deleted.|Категоријата се користи и не може да се избрише.|Kategoria është në përdorim dhe nuk fshihet.",
@@ -251,6 +272,60 @@ def odeme_suresi(isler, odemeler):
             if borc[0][1] <= 0.005:
                 borc.pop(0)
     return round(toplam / agirlik) if agirlik else None
+
+
+# sekme: (Türkçe, English, Македонски, Shqip)
+ACIKLAMA = {
+ "İşler": ("Yaptığınız işleri buraya kaydedin. Düzeltmek için satıra çift tıklayın; Geri al son silineni getirir.",
+  "Record your jobs here. Double-click a row to edit; Undo restores the last deletion.",
+  "Тука внесете ги работите. Двоен клик за измена; Врати го враќа последното избришано.",
+  "Regjistroni punët këtu. Klikoni dy herë për ndryshim; Zhbëj kthen fshirjen e fundit."),
+ "Diğer giderler": ("Bir işe bağlı olmayan harcamalarınızı buraya yazın.",
+  "Enter expenses that do not belong to a job.", "Внесете трошоци што не се врзани за работа.",
+  "Shënoni shpenzimet që nuk lidhen me një punë."),
+ "Alınacak ödemeler": ("Doktorlardan aldığınız ödemeleri buraya girin; kalan borçlar buna göre hesaplanır.",
+  "Enter payments received from doctors; remaining debts are calculated from them.",
+  "Внесете ги уплатите од докторите; според нив се пресметуваат долговите.",
+  "Shënoni pagesat e marra nga mjekët; borxhet llogariten prej tyre."),
+ "Yapılacak ödemeler": ("İş maliyetleri için yaptığınız ödemeleri kategori ve yer seçerek girin; kalan borcunuz görünür.",
+  "Enter what you pay towards job costs, with category and recipient, to see what you still owe.",
+  "Внесете ги плаќањата за трошоците, со категорија и примач, за да го видите долгот.",
+  "Shënoni pagesat për kostot, me kategori dhe marrës, për të parë borxhin."),
+ "Sabit giderler": ("SABIT_BILGI",) ,
+ "Aylık / yıllık rapor": ("Seçtiğiniz ayın veya yılın gelir, gider ve kârını gösterir.",
+  "Shows income, expenses and profit for the chosen month or year.",
+  "Приходи, расходи и добивка за избраниот месец или година.",
+  "Të ardhurat, shpenzimet dhe fitimi për muajin ose vitin e zgjedhur."),
+ "Grafik / Analiz": ("Gelir, gider ve işlerinizi grafik olarak karşılaştırın.",
+  "Compare income, expenses and jobs in charts.", "Споредете приходи, расходи и работи на графикон.",
+  "Krahasoni të ardhurat, shpenzimet dhe punët me grafikë."),
+ "Döküm": ("Doktora verilecek döküm (maliyet ve kâr görünmez). Tüm doktorların PDF'leri düğmesi hepsini tek seferde kaydeder.",
+  "Statements to give doctors (no cost or profit shown). PDFs for all doctors saves them all at once.",
+  "Извод за докторот (без трошок и добивка). PDF за сите доктори ги зачувува одеднаш.",
+  "Pasqyra për mjekun (pa kosto e fitim). PDF për të gjithë mjekët i ruan përnjëherë."),
+ "Stok": ("Aldığınız malzemeleri tutarıyla girin; her kayıt Diğer giderlere kendiliğinden eklenir.",
+  "Enter materials you bought with their amount; each one is added to Other expenses automatically.",
+  "Внесете купени материјали со износ; автоматски се додаваат во другите расходи.",
+  "Shënoni materialet e blera me shumën; shtohen vetë te shpenzimet e tjera."),
+ "Fiyat listesi": ("Buradaki diş başı fiyatlar iş girerken kendiliğinden gelir. En alttan yeni kategori ekleyebilirsiniz.",
+  "These per-tooth prices fill in automatically for new jobs. Add categories at the bottom.",
+  "Овие цени по заб се пополнуваат сами. Долу можете да додадете категорија.",
+  "Këto çmime për dhëmb plotësohen vetë. Poshtë mund të shtoni kategori."),
+ "Doktor raporu": ("Her doktorun iş sayısı, satışı, kârı ve ortalama kaç günde ödediği.",
+  "Job count, sales, profit and average days to pay for each doctor.",
+  "Број на работи, продажба, добивка и денови за плаќање по доктор.",
+  "Numri i punëve, shitjet, fitimi dhe ditët e pagesës për çdo mjek."),
+ "Profil": ("Bilgilerinizi ve program ayarlarınızı buradan değiştirin.",
+  "Change your details and program settings here.", "Тука менувајте податоци и поставки.",
+  "Ndryshoni këtu të dhënat dhe cilësimet."),
+ "Onay bekleyenler": ("Bu kayıtlar exocad'den otomatik çekilir ve onayınızı bekler. Forma aktar ile kontrol edip Ekle'ye basın; Listeden çıkar kaydetmeden kaldırır.",
+  "These cases are read from exocad automatically and await approval. Use Move to form, then Add; Remove from list discards without saving.",
+  "Овие случаи се земаат од exocad и чекаат потврда. Префрли во формулар, па Додај; Отстрани не зачувува.",
+  "Këto raste merren nga exocad dhe presin miratim. Kalo në formular, pastaj Shto; Hiq nuk ruan."),
+}
+for _d in ACIKLAMA.values():
+    if len(_d) > 1:
+        SOZLUK[_d[0]] = _d[1:]
 
 
 def tur_metni(tur):
@@ -650,6 +725,7 @@ class Bolum:
         self.satir, self.oku, self.doldur = satir, oku, doldur
         self.duzenlenen, self.suzgec, self.karma = None, lambda k: True, None
         self.silinen = []
+        self.bekleyen = None  # forma aktarılan exocad projesi
         s = self.sayfa = program.sayfa(baslik)
         form = ttk.Frame(s)
         form.pack(fill="x")
@@ -698,11 +774,13 @@ class Bolum:
         else:
             self.liste.append(kayit)
         kaydet(self.dosya, self.liste)
+        if self.bekleyen and not duzenleme:
+            self.program.exo_gorildi([self.bekleyen])
         self.temizle(duzenleme)
         self.program.yenile()
 
     def temizle(self, tarih_de=False):
-        self.duzenlenen = None
+        self.duzenlenen = self.bekleyen = None
         self.ekle_dugmesi.config(text=T("Ekle"))
         if self.karma:
             self.karma.kapat()
@@ -714,7 +792,9 @@ class Bolum:
 
     def duzenle(self, olay):
         oge = self.t.identify_row(olay.y)
-        if oge:
+        if oge and self.liste[int(oge)].get("stok"):
+            messagebox.showinfo("DentLedger", T("Bu kayıt Stok sekmesinden gelir; oradan değiştirin."))
+        elif oge:
             self.duzenlenen = int(oge)
             degerler = self.doldur(self.liste[int(oge)])
             satirlar = degerler.pop("kalemler", None)
@@ -727,7 +807,9 @@ class Bolum:
             self.ekle_dugmesi.config(text=T("Güncelle"))
 
     def sil(self):
-        secim = self.t.selection()
+        secim = [i for i in self.t.selection() if not self.liste[int(i)].get("stok")]
+        if self.t.selection() and not secim:
+            messagebox.showinfo("DentLedger", T("Bu kayıt Stok sekmesinden gelir; oradan değiştirin."))
         if secim and messagebox.askyesno(
                 T("Sil"), f"{T('Seçili kayıt silinsin mi?')} ({len(secim)})"):
             self.temizle(True)
@@ -902,7 +984,6 @@ class Program:
             diger_oku("isim", "miktar"),
             lambda k: {"Açıklama": k["isim"], "Miktar": k["miktar"], "Tarih": k["tarih"]})
         self.bolumler.append(sabit)
-        ttk.Label(sabit.ust, text=T("SABIT_BILGI"), wraplength=800).pack(anchor="w", padx=4, pady=6)
 
         isler = self.bolumler[0]
         isler.karma = Karma(isler)
@@ -910,6 +991,8 @@ class Program:
         for olay in ("<<ComboboxSelected>>", "<KeyRelease>"):
             isler.f["İş türü"].bind(olay, isler.karma.tur_degisti)
         oto = ["", ""]  # son otomatik yazılan; elle yazılan fiyatın üzerine yazılmaz
+
+        self.exo_isler = isler
 
         def fiyatla(_):
             tur = tur_kodu(isler.f["İş türü"].get())
@@ -939,12 +1022,174 @@ class Program:
             "Ay", "Satış", "İş maliyeti", "Diğer gider", "Net kâr")])
         self.grafik_sekmesi()
         self.dokum_sekmesi()
+        self.stok_sekmesi()
+        self.exo_sekmesi()
         self.fiyat_sekmesi()
         self.doktor_sekmesi()
         self.profil_sekmesi()
+        self.aciklamalari_koy()
         self.menu_kur(yan)
         renklendir(pencere)
         self.yenile()
+
+    def stok_sekmesi(self):
+        self.stoklar = yukle("stok.json")
+        malzemeler = ("Zircon blok", "Metal")
+
+        def oku(d):
+            ad = next((m for m in malzemeler if T(m) == d["Malzeme"]), d["Malzeme"])
+            if not ad:
+                raise ValueError
+            return {"tarih": tarih(d["Tarih"]), "malzeme": ad,
+                    "aciklama": d["Açıklama"], "miktar": sayi(d["Tutar"])}
+
+        def doldur(k):
+            return {"Tarih": k["tarih"], "Malzeme": T(k["malzeme"]),
+                    "Açıklama": k.get("aciklama", ""), "Tutar": f"{k['miktar']:.2f}"}
+
+        self.bolumler.append(Bolum(
+            self, "Stok", "stok.json", self.stoklar,
+            [("Tarih", None), ("Malzeme", [T(m) for m in malzemeler]), ("Açıklama", None), ("Tutar", None)],
+            [T(x) for x in ("Tarih", "Malzeme", "Açıklama", "Tutar")],
+            lambda k: (k["tarih"], T(k["malzeme"]), k.get("aciklama", ""), f"{k['miktar']:.2f}"),
+            oku, doldur))
+
+    def stok_aktar(self):
+        """Stok alımları Diğer giderlerde de görünür; ekleme, silme, geri alma birlikte yürür."""
+        yeni = []
+        for k in self.stoklar:
+            asil = k.get("_asil") or {**k, "para": PROFIL.get("para", "EUR")}
+            gider = {"tarih": k["tarih"], "para": asil["para"], "stok": True, "miktar": asil["miktar"],
+                     "isim": f"{T(k['malzeme'])} {k.get('aciklama', '')}".strip()}
+            yeni.append(dict(gider, miktar=k["miktar"], _asil=gider))
+        if yeni != [k for k in self.giderler if k.get("stok")]:
+            self.giderler[:] = [k for k in self.giderler if not k.get("stok")] + yeni
+            kaydet("harcamalar.json", self.giderler)
+            next(b for b in self.bolumler if b.dosya == "harcamalar.json").temizle()
+
+    def exo_sekmesi(self):
+        s = self.exo_sayfa = self.sayfa("Onay bekleyenler")
+        dugme = ttk.Frame(s)
+        dugme.pack(fill="x")
+        for ad, islev in (("Klasör seç", self.exo_sec), ("Otomatik ara", self.exo_ara),
+                          ("Bağlantıyı kaldır", lambda: self.exo_bagla("")),
+                          ("Forma aktar", self.exo_aktar), ("Listeden çıkar", self.exo_cikar)):
+            ttk.Button(dugme, text=T(ad), command=islev).pack(side="left", padx=4)
+        tk.Frame(dugme, width=1, bg=CIZGI).pack(side="left", fill="y", padx=(8, 0))
+        ttk.Label(dugme, text=T(ACIKLAMA["Onay bekleyenler"][0]), wraplength=620).pack(side="left", padx=12)
+        self.exo_yol = ttk.Label(s, text=PROFIL.get("exo_klasor", ""))
+        self.exo_yol.pack(anchor="w", padx=4)
+        self.t_exo = self.tablo(s, [T(x) for x in ("Tarih", "Doktor", "İş türü", "Diş sayısı")])
+        self.t_exo.bind("<Double-1>", lambda e: self.exo_aktar())
+        self.bekleyenler = {}
+        self.pencere.after(500, self.exo_dongu)
+        self.sekmeler.bind("<<NotebookTabChanged>>", lambda e: self.exo_yenile(), add="+")
+
+    def exo_dongu(self):
+        if self.t_exo.winfo_exists():  # arayüz yeniden kurulunca eski döngü biter
+            self.exo_yenile()
+            self.pencere.after(60_000, self.exo_dongu)
+
+    def exo_turler(self, proje):
+        adet = {}
+        for m in proje["disler"]:
+            k = m.casefold()
+            tur = next((t for t in TURLER if t.casefold() == k), None) or (
+                "Zircon" if "zirc" in k else
+                "Laser metal" if any(x in k for x in ("cocr", "metal", "nem", "laser")) else m)
+            adet[tur] = adet.get(tur, 0) + 1
+        return adet
+
+    def exo_yenile(self):
+        klasor, gorulen = PROFIL.get("exo_klasor"), set(PROFIL.get("exo_islenen", []))
+        hepsi = list(exocad.projeler(klasor, PROFIL.get("exo_baslangic", ""))) if klasor else []
+        yeni = {p["id"]: p for p in hepsi if p["disler"] and p["id"] not in gorulen}
+        if klasor:  # liste boşsa nedeni görünsün
+            self.exo_yol.config(text=f"{klasor}   ({T('okunan proje')}: {len(hepsi)}, "
+                                f"{T('daha önce eklenen veya atlanan')}: {sum(p['id'] in gorulen for p in hepsi)})")
+        self.sekmeler.tab(self.exo_sayfa, text=T("Onay bekleyenler") + (f" ({len(yeni)})" if yeni else ""))
+        if yeni == self.bekleyenler:
+            return  # seçim kaybolmasın
+        self.bekleyenler = yeni
+        self.t_exo.delete(*self.t_exo.get_children())
+        for i, p in yeni.items():
+            adet = self.exo_turler(p)
+            self.t_exo.insert("", "end", iid=i, values=(
+                p["tarih"], p["doktor"], " + ".join(T(t) for t in adet), sum(adet.values())))
+        serit(self.t_exo)
+
+    def exo_bagla(self, klasor):
+        if klasor:
+            metin = simpledialog.askstring(
+                "DentLedger", T("Hangi tarihten sonraki projeler gelsin? (GG-AA-YYYY)"),
+                initialvalue=f"01-01-{date.today().year}", parent=self.pencere)
+            if metin is None:
+                return
+            try:
+                bas = datetime.strptime(metin.strip(), BICIM).date().isoformat()
+            except ValueError:
+                messagebox.showwarning("DentLedger", T("Hatalı bilgi"))
+                return
+            PROFIL["exo_baslangic"] = bas
+        PROFIL["exo_klasor"] = klasor
+        self.exo_yol.config(text=klasor)
+        self.exo_gorildi([])
+
+    def exo_gorildi(self, kimlikler):
+        PROFIL["exo_islenen"] = sorted({*PROFIL.get("exo_islenen", []), *kimlikler})
+        kaydet("profil.json", dict(PROFIL))
+        self.exo_yenile()
+
+    def exo_sec(self):
+        if klasor := filedialog.askdirectory():
+            self.exo_bagla(klasor)
+
+    def exo_ara(self):
+        self.pencere.config(cursor="watch")
+        self.pencere.update()
+        klasor = exocad.ara()
+        self.pencere.config(cursor="")
+        if not klasor:
+            messagebox.showinfo("DentLedger", T("CAD-Data bulunamadı. Klasörü kendiniz seçin."))
+            self.exo_sec()
+        elif messagebox.askyesno("DentLedger", f"{klasor} ?"):
+            self.exo_bagla(klasor)
+        else:
+            self.exo_sec()
+
+    def exo_cikar(self):
+        secim = self.t_exo.selection()
+        if secim and messagebox.askyesno(T("Sil"), f"{T('Listeden çıkar')}? ({len(secim)})"):
+            self.exo_gorildi(secim)
+
+    def exo_aktar(self):
+        secim = self.t_exo.selection()
+        if not secim:
+            return
+        p, isler = self.bekleyenler[secim[0]], self.exo_isler
+        sade = lambda x: x.casefold().replace(" ", "").replace(".", "")
+        doktor = next((k["doktor"] for k in self.isler if sade(k["doktor"]) == sade(p["doktor"])), p["doktor"])
+
+        def fiyatlar(tur):  # fiyat listesi, yoksa son kullanılan
+            son = next((x for k in reversed(self.isler) for x in kalemler(k) if x["tur"] == tur), {})
+            adet = son.get("adet") or 1
+            return [v or (f"{son[a] / adet:.2f}" if a in son else "")
+                    for v, a in zip(fiyat_listesi(tur), ("alis", "satis"))]
+
+        isler.temizle()
+        adetler = self.exo_turler(p)
+        if len(adetler) > 1:
+            isler.karma.doldur([dict(zip(("İş türü", *isler.karma.ALANLAR), (t, n, *fiyatlar(t))))
+                                for t, n in adetler.items()])
+            alanlar = {"İş türü": T("Karışık iş")}
+        else:
+            (tur, n), = adetler.items()
+            alanlar = dict(zip(("İş türü", "Diş sayısı", "Diş başı geliş", "Diş başı satış"),
+                               (T(tur), n, *fiyatlar(tur))))
+        for ad, deger in {"Tarih": p["tarih"], "Doktor": doktor, **alanlar}.items():
+            yaz(isler.f[ad], deger)
+        isler.bekleyen = p["id"]
+        self.sekmeler.select(isler.sayfa)
 
     def fiyat_sekmesi(self):
         s = self.fiyat_sayfa = self.sayfa("Fiyat listesi")
@@ -1031,8 +1276,26 @@ class Program:
                 d, adet, f"{satis:.2f}", f"{kar:.2f}", "-" if gun is None else gun))
         serit(self.t_doktor)
 
+    def aciklamalari_koy(self):
+        for isim in self.sekmeler.tabs():
+            s = self.pencere.nametowidget(isim)
+            if s.ad == "Onay bekleyenler":  # orada düğmelerin yanında durur
+                continue
+            etiket = ttk.Label(s, text=T(ACIKLAMA[s.ad][0]), wraplength=900)
+            cizgi = tk.Frame(s, height=1, bg=CIZGI)
+            if s.grid_slaves():  # her şey iki satır aşağı kayar
+                for w in s.grid_slaves():
+                    w.grid_configure(row=int(w.grid_info()["row"]) + 2)
+                etiket.grid(row=0, column=0, columnspan=6, sticky="w", padx=4, pady=(0, 6))
+                cizgi.grid(row=1, column=0, columnspan=6, sticky="ew", pady=(0, 8))
+            else:
+                ilk = s.pack_slaves()[0]
+                etiket.pack(anchor="w", padx=4, pady=(0, 6), before=ilk)
+                cizgi.pack(fill="x", pady=(0, 8), before=ilk)
+
     def sayfa(self, ad):
         s = ttk.Frame(self.sekmeler, padding=8)
+        s.ad = ad
         self.sekmeler.add(s, text=T(ad))
         return s
 
@@ -1221,6 +1484,8 @@ class Program:
                 if not os.path.isdir(yer):
                     raise OSError
                 kopyala(kasa.DIZIN, os.path.join(yer, "dentledger-yedek-" + damga()[:8]))
+                PROFIL["son_yedek"] = date.today().isoformat()
+                kaydet("profil.json", dict(PROFIL))
             except OSError:
                 messagebox.showwarning("DentLedger", f"{T('Otomatik yedek alınamadı.')}\n{yer}")
         self.pencere.destroy()
@@ -1606,6 +1871,14 @@ class Program:
         for ad, komut in (("Geri yükle", self.geri_yukle), ("Yedekle", self.yedekle)):
             ttk.Button(yan, text=T(ad), style="Menu.TButton",
                        command=komut).pack(side="bottom", fill="x")
+        self.yedek_etiketi = ttk.Label(yan, style="Menu.TButton", wraplength=170)
+        self.yedek_etiketi.pack(side="bottom", fill="x")
+        self.yedek_yaz()
+
+    def yedek_yaz(self):
+        son = PROFIL.get("son_yedek")
+        metin = date.fromisoformat(son).strftime(BICIM) if son else "-"
+        self.yedek_etiketi.config(text=f"{T('Son yedek:')} {metin}")
 
     def yedekle(self):
         if not messagebox.askokcancel(T("Yedekle"), T("YEDEK_BILGI")):
@@ -1621,6 +1894,7 @@ class Program:
             return
         PROFIL["son_yedek"] = date.today().isoformat()
         kaydet("profil.json", dict(PROFIL))
+        self.yedek_yaz()
         messagebox.showinfo("DentLedger", f"{T('Yedek alındı:')}\n{hedef}")
 
     def geri_yukle(self):
@@ -1741,6 +2015,7 @@ class Program:
         if sabit_uret(self.sabitler, self.giderler, date.today()):
             kaydet("harcamalar.json", self.giderler)
             kaydet("sabit.json", self.sabitler)
+        self.stok_aktar()
         for bolum in self.bolumler:
             bolum.yenile()
         self.rapor()
@@ -1826,9 +2101,11 @@ if __name__ == "__main__":
             program = Program(pencere)
             if metin := program.gecikme_metni():
                 messagebox.showwarning("DentLedger", metin)
-            son = PROFIL.get("son_yedek")
-            if program.isler and not PROFIL.get("yedek") and (
-                    not son or (date.today() - date.fromisoformat(son)).days >= 14):
+            eski = lambda ad: not PROFIL.get(ad) or (
+                date.today() - date.fromisoformat(PROFIL[ad])).days >= 14
+            if program.isler and not PROFIL.get("yedek") and eski("son_yedek") and eski("yedek_uyari"):
+                PROFIL["yedek_uyari"] = date.today().isoformat()
+                kaydet("profil.json", dict(PROFIL))
                 messagebox.showwarning("DentLedger", T("Uzun süredir yedek alınmadı. Yedekle düğmesini kullanın."))
             otomatik_kilit(pencere)
     except (OSError, ValueError):
