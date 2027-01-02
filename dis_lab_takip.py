@@ -219,6 +219,9 @@ def T(metin):
 
 SOZLUK.update({k: tuple(v.split("|")) for k, v in {
     "Geri al": "Undo|Врати|Zhbëj",
+    "Yeni kategori": "New category|Нова категорија|Kategori e re",
+    "Bu ad zaten var.": "This name already exists.|Ова име веќе постои.|Ky emër ekziston.",
+    "Bu kategori kayıtlarda kullanılıyor, silinemez.": "This category is used in records and cannot be deleted.|Категоријата се користи и не може да се избрише.|Kategoria është në përdorim dhe nuk fshihet.",
     "Fiyat listesi": "Price list|Ценовник|Lista e çmimeve",
     "Doktor raporu": "Doctor report|Извештај по доктор|Raporti i mjekëve",
     "Tüm doktorların PDF'leri": "PDFs for all doctors|PDF за сите доктори|PDF për të gjithë mjekët",
@@ -275,6 +278,17 @@ PARA_ALANLARI = ("alis", "satis", "miktar", "gelirmiktar")
 GRUPLAR = {"Zircon": ("Zircon", "Cutback zircon", "Full zircon"),
            "Metal": ("Laser metal", "Dolderli"),
            "İskelet protez": ("İskelet protez",), "Diğer": ()}
+
+
+TEMEL_TURLER, TEMEL_GRUPLAR = tuple(TURLER), dict(GRUPLAR)
+
+
+def kategorileri_yukle():
+    """Teknisyenin eklediği her kategori, kendi grubu olan bir iş türüdür."""
+    ek = PROFIL.get("kategoriler", [])
+    TURLER[:] = [*TEMEL_TURLER, *ek]
+    GRUPLAR.clear()
+    GRUPLAR.update({**TEMEL_GRUPLAR, **{ad: (ad,) for ad in ek}})
 
 
 def grup(tur):
@@ -561,7 +575,8 @@ class Karma:
         for n, tur in enumerate(TURLER, 2):
             self.secili[tur] = tk.BooleanVar(master=self.cerceve)
             ttk.Checkbutton(secenekler, text=tur_metni(tur), variable=self.secili[tur],
-                            command=lambda t=tur: (self.diz(), self.fiyatla(t))).pack(side="left", padx=6)
+                            command=lambda t=tur: (self.diz(), self.fiyatla(t))).grid(
+                row=(n - 2) // 6, column=(n - 2) % 6, sticky="w", padx=6)
             parcalar = [ttk.Label(self.cerceve, text=tur_metni(tur))]
             for ad in self.ALANLAR:
                 if ad == "Diş sayısı":
@@ -789,6 +804,7 @@ class Program:
     def __init__(self, pencere):
         PROFIL.clear()
         PROFIL.update(yukle("profil.json") or {})
+        kategorileri_yukle()
         self.pencere = pencere
         self.isler = [eski_isi_cevir(k) for k in yukle("isler.json")]
         self.giderler = yukle("harcamalar.json")
@@ -931,7 +947,7 @@ class Program:
         self.yenile()
 
     def fiyat_sekmesi(self):
-        s = self.sayfa("Fiyat listesi")
+        s = self.fiyat_sayfa = self.sayfa("Fiyat listesi")
         for n, ad in enumerate(("Kategori", "Diş başı geliş", "Diş başı satış")):
             ttk.Label(s, text=T(ad)).grid(row=0, column=n, sticky="w", padx=8)
         kutular = {}
@@ -942,7 +958,7 @@ class Program:
                 w.insert(0, fiyat)
                 w.grid(row=r, column=n, padx=8, pady=4)
 
-        def sakla():
+        def sakla(sessiz=False):
             try:
                 fiyatlar = {g: {"para": PROFIL.get("para", "EUR"),
                                 **{a: sayi(w.get()) if w.get().strip() else None
@@ -950,12 +966,52 @@ class Program:
                             for g, ws in kutular.items()}
             except ValueError:
                 messagebox.showwarning("DentLedger", T("Hatalı bilgi"))
-                return
+                return False
             PROFIL["fiyatlar"] = fiyatlar
             kaydet("profil.json", dict(PROFIL))
-            messagebox.showinfo("DentLedger", T("Dosya kaydedildi."))
+            if not sessiz:
+                messagebox.showinfo("DentLedger", T("Dosya kaydedildi."))
+            return True
 
-        ttk.Button(s, text=T("Kaydet"), command=sakla).grid(row=5, column=1, pady=8)
+        def yeniden_kur():
+            for w in self.pencere.winfo_children():
+                w.destroy()
+            yeni = Program(self.pencere)
+            yeni.sekmeler.select(yeni.fiyat_sayfa)
+
+        def degistir(liste):
+            PROFIL["kategoriler"] = liste
+            kaydet("profil.json", dict(PROFIL))
+            self.pencere.after(10, yeniden_kur)
+
+        def ekle():
+            ad = yeni_ad.get().strip()
+            dolu = {x.casefold() for a in (*TURLER, *GRUPLAR, "Karışık iş") for x in (a, T(a))}
+            if not ad:
+                return
+            if ad.casefold() in dolu:
+                messagebox.showwarning("DentLedger", T("Bu ad zaten var."))
+            elif sakla(True):
+                degistir([*PROFIL.get("kategoriler", []), ad])
+
+        def sil(ad):
+            if (any(x["tur"] == ad for k in self.isler for x in kalemler(k))
+                    or any(k.get("kategori") == ad for k in self.odemeler)):
+                messagebox.showwarning("DentLedger", T("Bu kategori kayıtlarda kullanılıyor, silinemez."))
+            elif messagebox.askyesno(T("Sil"), f"{ad}?") and sakla(True):
+                PROFIL["fiyatlar"].pop(ad, None)
+                degistir([x for x in PROFIL["kategoriler"] if x != ad])
+
+        son = len(GRUPLAR) + 1
+        for r, g in enumerate(kutular, 1):
+            if g in PROFIL.get("kategoriler", []):
+                ttk.Button(s, text=T("Sil"), command=lambda a=g: sil(a)).grid(row=r, column=3)
+        ttk.Button(s, text=T("Kaydet"), command=sakla).grid(row=son, column=1, pady=8)
+        ttk.Label(s, text=T("Yeni kategori")).grid(row=son + 1, column=0, sticky="w", padx=8)
+        yeni_ad = ttk.Entry(s, width=18, font="TkTextFont")
+        yeni_ad.grid(row=son + 1, column=1, padx=8)
+        yeni_ad.bind("<Return>", lambda e: ekle())
+        ttk.Button(s, text=T("Ekle"), command=ekle).grid(row=son + 1, column=2, sticky="w")
 
     def doktor_sekmesi(self):
         s = self.sayfa("Doktor raporu")
